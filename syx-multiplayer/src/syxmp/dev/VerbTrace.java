@@ -85,8 +85,7 @@ public final class VerbTrace {
         sb.append('\n');
         System.out.print("[SyxMP:verb] " + sb);
         if (out == null) {
-            String home = System.getProperty("user.home");
-            Path dir = Path.of(home, ".local", "share", "songsofsyx", "logs");
+            Path dir = syxmp.agent.AgentInstaller.dataDir().resolve("logs");
             Files.createDirectories(dir);
             out = dir.resolve("syxmp-verbs.txt");
         }

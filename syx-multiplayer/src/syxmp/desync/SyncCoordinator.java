@@ -53,6 +53,21 @@ public final class SyncCoordinator {
         }
     }
 
+    /** Called by dev.SaveDiff when a hash command executed (same tick on every client). */
+    public static void recordStateHashes(java.util.List<syxmp.dev.SaveDiff.Entry> entries) {
+        if (current == null)
+            return;
+        current.stateKeys = new java.util.ArrayList<>();
+        current.stateHashes = new java.util.ArrayList<>();
+        for (syxmp.dev.SaveDiff.Entry e : entries) {
+            current.stateKeys.add(e.key());
+            current.stateHashes.add(e.hash() * 31 + e.length());
+        }
+    }
+
+    /** Number of state-hash comparisons made against the host this session, and how many differed. */
+    public static int stateChecks, stateMismatches;
+
     public static void recordCommand(int fingerprint) {
         if (current != null)
             current.commandStates.add(fingerprint);
@@ -95,6 +110,18 @@ public final class SyncCoordinator {
                 if (diff != null) {
                     onDesync(l.startTimer, diff);
                     return;
+                }
+                if (l.stateKeys != null && r.stateKeys != null) {
+                    // Not (yet) a resync trigger: the RNG fingerprints can agree while saved state
+                    // differs. Name the sections so the cause can be found.
+                    String sd = l.stateDiff(r);
+                    stateChecks++;
+                    if (sd != null) {
+                        stateMismatches++;
+                        MpLog.err("STATE MISMATCH vs host in window " + l.startTimer + ": " + sd);
+                    } else {
+                        MpLog.info("state check ok in window " + l.startTimer);
+                    }
                 }
                 matched.add(r);
                 break;

@@ -63,6 +63,7 @@ public final class SaveDiff {
                         h *= 0x100000001b3L;
                     }
                     res.add(new Entry(s.key, end - start, h));
+                    dump(s.key, buf, start, end);
                 }
             }
             // SETT is one 20 MB blob (SuperSaver over SETT.SettResource.resources, SETT.java:311):
@@ -95,7 +96,7 @@ public final class SaveDiff {
             Method mLayerSave = ReflectUtil.method(tmRes, "save", FilePutter.class);
             for (int i = 0; i < layers.size(); i++) {
                 Object r = layers.get(i);
-                String key = "TMAP/" + r;
+                String key = "TMAP/" + r.getClass().getName(); // not toString(): it carries the identity hash
                 int start = fp.getPosition();
                 try {
                     ReflectUtil.call(mLayerSave, r, fp);
@@ -124,6 +125,24 @@ public final class SaveDiff {
         return res;
     }
 
+    /** -Dsyxmp.hashdump=KEY[,KEY]: also write those sections' raw bytes to <logs>/syxmp-dump-<KEY>-<updateI>.bin. */
+    private static final String DUMP = System.getProperty("syxmp.hashdump");
+
+    private static void dump(String key, ByteBuffer buf, int start, int end) {
+        if (DUMP == null || !java.util.Arrays.asList(DUMP.split(",")).contains(key))
+            return;
+        try {
+            byte[] b = new byte[end - start];
+            for (int p = start; p < end; p++)
+                b[p - start] = buf.get(p);
+            Path dir = syxmp.agent.AgentInstaller.dataDir().resolve("logs");
+            Files.createDirectories(dir);
+            Files.write(dir.resolve("syxmp-dump-" + key.replace('/', '_') + "-" + GAME.updateI() + ".bin"), b);
+        } catch (Exception e) {
+            MpLog.err("hash dump failed", e);
+        }
+    }
+
     private static long hashTiles(java.util.function.IntUnaryOperator f) {
         long h = 0xcbf29ce484222325L;
         for (int t = 0; t < SETT.TAREA; t++) {
@@ -143,6 +162,8 @@ public final class SaveDiff {
             sb.append("[SyxMP:hash] ").append(e.key()).append(' ').append(e.length()).append(' ')
               .append(Long.toHexString(e.hash())).append('\n');
         sb.append("[SyxMP:hash] end (").append(System.currentTimeMillis() - start).append("ms)");
+        // The host's table rides along with its next sync opinion; every client compares its own.
+        syxmp.desync.SyncCoordinator.recordStateHashes(entries);
         System.out.println(sb);
         MpLog.info(sb.toString()); // also into syxmp.log: stdout is not kept by the Steam launch
     }
