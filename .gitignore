@@ -14,6 +14,7 @@ syx-multiplayer/out/
 .idea/
 .vscode/
 .mp-test-home
+.mp-test-home-host
 
 # Per-machine notes and settings (never committed)
 CLAUDE.local.md

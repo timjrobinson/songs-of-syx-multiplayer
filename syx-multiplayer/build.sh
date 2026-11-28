@@ -102,7 +102,8 @@ echo "compiling ${#SOURCES[@]} sources (version $SYXMP_VERSION)..."
 printf '%s' "$SYXMP_VERSION" > "$CLASSES/syxmp/version.txt"
 
 # Bundle ASM into the mod jar (the agent needs it inside the game JVM)
-unzip -oq "$ASM_JAR" 'org/*' -d "$CLASSES"
+# (jar, not unzip: Info-ZIP on Windows/MSYS extracts nothing for the 'org/*' pattern)
+(cd "$CLASSES" && "$SYX_JDK/bin/jar" xf "$ASM_JAR" org)
 
 "$SYX_JDK/bin/jar" --create --file "$JAR" --manifest "$ROOT/mod/MANIFEST.MF" -C "$CLASSES" .
 # _Info.txt with the version filled in
@@ -129,12 +130,15 @@ install_to() {
 if [[ -z "${SYX_MODS_DIR:-}" ]]; then
     case "$(uname -s)" in
         Darwin) SYX_MODS_DIR="$HOME/Library/Application Support/songsofsyx/mods" ;;
+        MINGW*|MSYS*|CYGWIN*) SYX_MODS_DIR="$(cygpath -u "$APPDATA")/songsofsyx/mods" ;;
         *)      SYX_MODS_DIR="$HOME/.local/share/songsofsyx/mods" ;;
     esac
 fi
 install_to "$SYX_MODS_DIR"
 TEST_HOME="$PROJ/.mp-test-home/.local/share/songsofsyx/mods"
+case "$(uname -s)" in MINGW*|MSYS*|CYGWIN*) TEST_HOME="$PROJ/.mp-test-home/songsofsyx/mods" ;; esac
 [[ -d "$TEST_HOME" ]] && install_to "$TEST_HOME"
+[[ -d "$PROJ/.mp-test-home-host/songsofsyx/mods" ]] && install_to "$PROJ/.mp-test-home-host/songsofsyx/mods"
 IFS=':' read -r -a EXTRA <<< "${SYX_EXTRA_MODS_DIRS:-}"
 for d in "${EXTRA[@]}"; do
     [[ -n "$d" && -d "$d" ]] && install_to "$d"
