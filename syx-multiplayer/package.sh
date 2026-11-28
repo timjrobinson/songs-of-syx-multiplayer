@@ -14,5 +14,10 @@ cp "$PROJ/LICENSE" "$STAGE/LICENSE.txt"
 cp "$ROOT/out/SyxMultiplayer.jar" "$STAGE/V71/script/SyxMultiplayer.jar"
 ZIP="$ROOT/dist/SyxMultiplayer-$VER.zip"
 rm -f "$ZIP"
-(cd "$ROOT/out/dist" && zip -qr "$ZIP" SyxMultiplayer)
+if command -v zip >/dev/null 2>&1; then
+    (cd "$ROOT/out/dist" && zip -qr "$ZIP" SyxMultiplayer)
+else  # Git Bash on Windows ships no zip: the JDK's jar writes a plain zip
+    JDK="${SYX_JDK:-$PROJ/tools/jdk21}"
+    (cd "$ROOT/out/dist" && "$JDK/bin/jar" --create --no-manifest --file "$ZIP" SyxMultiplayer)
+fi
 echo "packaged $ZIP"; unzip -l "$ZIP"
