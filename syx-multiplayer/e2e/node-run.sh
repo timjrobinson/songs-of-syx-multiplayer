@@ -12,6 +12,7 @@ LABEL="$1"; ZIP="$2"; WATCH="$3"; shift 3
 RELAY="${RELAY:-http://192.168.1.238:8766}"; HOSTADDR="${HOSTADDR:-192.168.1.238:30599}"
 ROOT="${ROOT:-/c/SyxMP-test}"; GAME="${GAME:-/c/Program Files (x86)/Steam/steamapps/common/Songs of Syx}"
 HOME_DIR="$ROOT/joiner-home"; DATA="$HOME_DIR/songsofsyx"; LOG="$ROOT/joiner.log"
+mkdir -p "$ROOT"; exec > >(tee "$ROOT/$LABEL.out") 2>&1
 kill_game() { powershell -NoProfile -Command "Get-CimInstance Win32_Process -Filter \"Name='java.exe'\" | Where-Object { \$_.CommandLine -like '*init.MainProcess*' } | ForEach-Object { Stop-Process -Id \$_.ProcessId -Force }" >/dev/null 2>&1; sleep 2; }
 up() { [ -f "$1" ] && echo "upload $2: $(curl -s -T "$1" "$RELAY/up/$LABEL-$2")" || echo "upload $2: (missing)"; }
 
@@ -54,4 +55,6 @@ for f in "$DATA"/logs/syxmp-desync-*.txt; do [ -f "$f" ] && up "$f" desync-repor
 up "$DATA/logs/syxmp-rnd-desync.txt" rnd-desync.txt
 [ "$why" = "desync" ] && up "$DATA/logs/syxmp-rnd.txt" rnd.txt
 for f in "$DATA"/logs/syxmp-dump-*.bin; do [ -f "$f" ] && up "$f" "$(basename "$f")"; done
+echo "DONE"
+sleep 1; curl -s -T "$ROOT/$LABEL.out" "$RELAY/up/$LABEL-out.txt" >/dev/null
 exit 0

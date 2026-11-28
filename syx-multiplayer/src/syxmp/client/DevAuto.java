@@ -213,8 +213,8 @@ public final class DevAuto {
             nextHashAt = 0;
         }
 
-        if (AUTOHOST == null && AUTOJOIN == null)
-            return;
+        if (AUTOHOST == null && AUTOJOIN == null && System.getProperty("syxmp.autojoinmenu") == null)
+            return; // (a menu joiner runs the scripted joiner actions too)
         gameFrames++;
         if (gameFrames < 240)
             return;
