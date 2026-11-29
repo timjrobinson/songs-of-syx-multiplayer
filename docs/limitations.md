@@ -10,6 +10,9 @@ the test runs behind it: [status-engineering.md](status-engineering.md).
 - **Everyone runs the same versions.** The same game version (V71.44) and the same
   mod release on every PC; a mismatch is refused at join.
 - **The slowest PC sets the pace.** Lockstep means every PC simulates every tick.
+- **Use the same game language.** A few saved texts (tourist reviews, event messages) are
+  written in the language of the PC that produced them; with different languages the state
+  check can report a difference and resync for no real reason.
 - **Developer and debug mode off.** The launcher's developer/debug options change a few game
   rules, so they must be the same (off) on every PC. Graphics settings can differ freely.
 - **The game speed is limited to what every PC can sustain.** The host measures how long a
