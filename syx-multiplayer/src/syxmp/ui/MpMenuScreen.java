@@ -75,23 +75,23 @@ public final class MpMenuScreen {
         // --- inputs -------------------------------------------------------
         StringInputSprite name = new StringInputSprite(15, UI.FONT().M).placeHolder("username");
         name.text().add(MpSettings.defaultUsername());
-        nameInput = new GInput(name);
+        nameInput = new MenuInput(name);
 
         StringInputSprite addr = new StringInputSprite(40, UI.FONT().M).placeHolder("host address");
         addr.text().add(MpSettings.lastAddress());
-        addressInput = new GInput(addr);
+        addressInput = new MenuInput(addr);
 
         StringInputSprite port = new StringInputSprite(5, UI.FONT().M).placeHolder("port");
         port.text().add(Integer.toString(MpSettings.port()));
-        portInput = new GInput(port);
+        portInput = new MenuInput(port);
 
         StringInputSprite pw = new StringInputSprite(32, UI.FONT().M).placeHolder("password (optional)");
         pw.text().add(MpSettings.get("password", ""));
-        passwordInput = new GInput(pw);
+        passwordInput = new MenuInput(pw);
 
         StringInputSprite maxp = new StringInputSprite(2, UI.FONT().M).placeHolder("8");
         maxp.text().add(Integer.toString(MpSettings.getInt("maxPlayers", 8)));
-        maxPlayersInput = new GInput(maxp);
+        maxPlayersInput = new MenuInput(maxp);
         pauseOnJoin = MpSettings.getInt("pauseOnJoin", 1) != 0;
 
         GuiSection form = new GuiSection();
