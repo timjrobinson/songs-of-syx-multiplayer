@@ -221,6 +221,20 @@ public final class AutoSyncTable {
         "settlement/stats/relation/StatsRelations removeRef (I)V",
         "settlement/tilemap/SettMarks$SettMark setPosition (I)V",
         "settlement/stats/law/StatCrime catchh (Linit/race/Race;)V",
+        // ---- Found by test/OverrideAudit: overrides of synced methods run their own (unhooked) body.
+        // The player's credits (region building purchase, PlayBuildingsPop Accept): PCredits.inc
+        // never calls FCredits.inc, so the charge stayed on the clicking PC.
+        "game/faction/player/PCredits inc (DLgame/faction/FCredits$CTYPE;)V",
+        "settlement/stats/law/StatCrimePersecute catchh (Linit/race/Race;)V",
+        // Room upgrades: the bottom-bar Upgrade tool (RoomUpgrader.place) and the room panels reach
+        // these overrides; houses extend RoomInstanceImp, not RoomInstance; benches and monuments
+        // are singleton rooms with a per-tile upgradeSet.
+        "settlement/room/home/house/HomeInstance upgradeSet (I)V",
+        "settlement/room/infra/stockpile/StockpileInstance upgradeSet (I)V",
+        "settlement/room/law/guard/GuardInstance upgradeSet (I)V",
+        "settlement/room/water/PumpInstance upgradeSet (I)V",
+        "settlement/room/infra/bench/ROOM_BENCH$Instance upgradeSet (III)V",
+        "settlement/room/infra/monument/ROOM_MONUMENT$Instance upgradeSet (III)V",
     };
 
     /**

@@ -122,6 +122,18 @@ campaign test in [docs/CAMPAIGN-TEST.md](CAMPAIGN-TEST.md) is for.
     limits the game speed to what the slowest PC sustains, for everyone at the same tick (shown
     in the HUD). Protocol 16.
 
+- **0.5.1**: overrides that bypassed a synced method (new `test/OverrideAudit`, run by `test.sh`:
+  the hooks are per declaring class, so a subclass override runs unhooked).
+  - *Region building purchases* (world map, region popup, Accept) charged the credits on the
+    clicking PC only: `PCredits.inc` overrides the synced `FCredits.inc` without calling it.
+  - *House upgrades* with the bottom-bar Upgrade tool happened on the clicking PC only
+    (`HomeInstance` extends `RoomInstanceImp`, not the synced `RoomInstance`); benches and
+    monuments (singleton rooms, per-tile `upgradeSet`) the same. Stockpile, guard post and pump
+    upgrades did part of their work before reaching the synced base method.
+  - *Arrest from the crime chart* was counted twice on the clicking PC.
+  - The profile titles' "new" badge (cleared by hovering) is masked when comparing state.
+  - Checked and clean: UI purity test, 500 single UI actions on three seeds, no saved-state change.
+
 ## How the testing works
 
 - Headless suite (`syx-multiplayer/test.sh`).
@@ -140,7 +152,8 @@ campaign test in [docs/CAMPAIGN-TEST.md](CAMPAIGN-TEST.md) is for.
   are kept for a desync dump (the default 80 is often shorter than the detection delay).
   The two test homes deliberately use different graphics settings.
 - **Audits** (run after a game update): `test/VisualRndAudit`, `test/TickGuardAudit`,
-  `test/UiWriteAudit` (static bytecode scans of the game jar).
+  `test/UiWriteAudit`, `test/OverrideAudit` (static bytecode scans of the game jar; the last one
+  runs in `test.sh` and fails on an unreviewed override of a synced or hooked method).
 - **UI purity test** (`-Dsyxmp.purity`): one instance holds the simulation still, does one UI
   action, and checks that no saved state changed.
 - **User-like runs**: a UI robot feeds clicks and typing into the game's real
