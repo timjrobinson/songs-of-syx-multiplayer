@@ -97,6 +97,8 @@ public final class PatchTable {
     // Sync-method hooks (bound to SyncMethod handlers by SyxSync) start at 100.
     /** UIRoomPlacer.init(blueprint, ...): refused while another player's room plan is in progress (PlacerLock). */
     public static final int HOOK_PLACER_OPEN = 49;
+    /** HomeInstance.resCount: lazy cache refresh that also turns candles off; sim/command context only in MP. */
+    public static final int HOOK_HOME_RESCOUNT = 50;
     public static final int HOOK_IMMIGRATION_ADMIT = 100;
 
     public record CallRedirect(
@@ -462,6 +464,12 @@ public final class PatchTable {
                 "(Lsettlement/room/main/RoomBlueprintImp;II)V", HOOK_PLACER_OPEN));
         t.hooks.add(new EntryHook("view/sett/ui/room/construction/UIRoomPlacer", "init",
                 "(Lsettlement/room/main/RoomBlueprintImp;Lsettlement/room/main/category/RoomCategorySub;)V", HOOK_PLACER_OPEN));
+        // HomeInstance.resourceAm -> resCount -> unuse -> turnOffLight: a lazily refreshed resource cache
+        // whose refresh also clears the home's "lit" bit and removes its candle lights. The house panel,
+        // tooltips and overlays call resourceAm, so a player looking at homes turned lights off on their
+        // PC only; the next use() then re-lit them there (Light.make draws RND): a two-PC desync ~25 min
+        // into a session. In MP the refresh runs only inside the simulation or a synced command.
+        t.hooks.add(new EntryHook("settlement/room/home/house/HomeInstance", "resCount", "()V", HOOK_HOME_RESCOUNT));
         t.redirects.add(new CallRedirect(mop + "*", null, "init/resources/RBIT$RBITImp", "or",
                 "(Linit/resources/RBIT;)Linit/resources/RBIT$RBITImp;", "syxmp/sync/UiRedirects", "rbitOr"));
 
