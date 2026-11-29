@@ -1,5 +1,20 @@
 # Contributing
 
+Syx Multiplayer is open source (MIT) and contributions are welcome from anyone: fixes, synced
+actions, tests, documentation, translations of the docs, and play-testing with bug reports.
+Open an issue first for larger changes so the approach can be agreed before you invest time.
+
+## Ways to help
+
+- **Report problems** with the issue templates, attaching `syxmp.log` (and any
+  `syxmp-desync-*.txt`) from **every** PC in the session.
+- **Sync an action.** An `UNSYNCED (local only)` line in `syxmp.log` names a UI action that
+  still runs on one PC only and the screen it came from. `docs/sync-coverage.md` explains the
+  sync mechanisms; most fixes are an entry in `AutoSyncTable` or a small handler.
+- **Find desyncs** with the test harness (`docs/development.md`): two instances on one PC, two
+  PCs on a LAN, scripted play, RNG traces and the UI robot (`-Dsyxmp.monkey`).
+- **Test other platforms** (Linux, macOS, Steam Deck) and report what works.
+
 ## Workflow
 
 - `main` is protected. Every change goes through a pull request; nobody pushes

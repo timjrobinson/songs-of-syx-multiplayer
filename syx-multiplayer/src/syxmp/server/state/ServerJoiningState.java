@@ -31,6 +31,11 @@ public final class ServerJoiningState extends MpConnectionState {
     @Override
     public boolean handle(Packets packet, ByteReader data) {
         if (packet != expecting) {
+            // An in-game packet on a connection that is still handshaking: the client is playing on a
+            // connection this host already closed (Steam closes without telling the other side), so
+            // tell it to rejoin instead of refusing it forever (reconnect loop, two-player test).
+            if (expecting == Packets.CLIENT_PROTOCOL)
+                connection.send(Packets.SERVER_DISCONNECT, disconnect(MpDisconnectReason.RECONNECT, null));
             connection.close(MpDisconnectReason.GENERIC_KEYED, "unexpected " + packet);
             return true;
         }

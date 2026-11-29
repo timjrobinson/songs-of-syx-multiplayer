@@ -44,6 +44,8 @@ public final class SaveTransfer {
     public static volatile Runnable afterVanillaLoad;
     private static byte[] lastApplied;
     private static boolean warmupDone;
+    /** gamesCreated when the current load was started: 0 = no game had ever existed in this process. */
+    private static int gamesBeforeApply;
 
     /**
      * Called on the first frame of every game update while reloading: once
@@ -60,7 +62,11 @@ public final class SaveTransfer {
         // reuse them, so a first-game client is not equivalent to one that
         // has had a game before (menu joiners desynced where in-game joiners
         // did not). The warm-up load makes every client a "second game".
-        if (!warmupDone && gamesCreated <= 1 && lastApplied != null) {
+        // Decided on the count taken BEFORE the load began, not on gamesCreated itself: with no sprite
+        // cache yet (a first-ever run) the game constructs GAME twice inside one load (Initer.tryCreate
+        // retries createAssets), so the count was already 2 here, the warm-up was skipped and the
+        // joiner desynced on the first sub-steps.
+        if (!warmupDone && gamesBeforeApply == 0 && lastApplied != null) {
             warmupDone = true;
             MpLog.info("first game in this process: warm-up load done, loading again");
             Runnable r = pendingAfterLoad;
@@ -79,6 +85,9 @@ public final class SaveTransfer {
         syxmp.desync.SyncCoordinator.reset();
         BattleSync.reset();
         syxmp.sync.BattleOrderSync.reset();
+        syxmp.sync.PlacerLock.reset();
+        syxmp.agent.TickGuards.reset();
+        syxmp.sync.PromptSync.reset();
         syxmp.sync.WorldBattleSync.reset();
         syxmp.sync.GenBattleSync.reset();
         syxmp.sync.ObjectPaths.invalidate();
@@ -86,6 +95,8 @@ public final class SaveTransfer {
         syxmp.ui.MpCursors.clear();
         // Probe: identical on all clients iff RND consumption during the load
         // was identical (unsaved construction-time random state then matches).
+        if (Multiplayer.session != null)
+            syxmp.sync.TitleSync.apply(Multiplayer.session.hostTitles);
         MpLog.info("state loaded; game recreated at timer " + TickController.timer
                 + " rndProbe=" + Integer.toHexString(snake2d.util.rnd.RND.rInt()));
         // Defensive: the first lockstep unit starts from a known state anyway.
@@ -119,6 +130,7 @@ public final class SaveTransfer {
     /** Serialize the running game to .save-format bytes, entirely in memory. */
     public static Capture capture() {
         long start = System.currentTimeMillis();
+        StateSettle.run();
         try {
             Path dummy = Files.createTempDirectory("syxmp").resolve("capture.save");
             FilePutter fp = new FilePutter(dummy, 120 * SETT.TAREA);
@@ -180,6 +192,7 @@ public final class SaveTransfer {
             Multiplayer.reloading = true;
             pendingAfterLoad = afterLoad == null ? () -> { } : afterLoad;
             newGameCreated = false;
+            gamesBeforeApply = gamesCreated;
             lastApplied = saveBytes;
             new GameLoader(file).set();
             MpLog.info("loading received state (" + saveBytes.length + "b)");

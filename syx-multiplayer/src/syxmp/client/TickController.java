@@ -61,6 +61,11 @@ public final class TickController {
      * time (maintenance tile updates diverged; see docs/HANDOFF3.md), runs
      * without it stayed in sync. Kept for investigation.
      */
+    /** Highest speed the session may run at (SPEED_CAP command; saved with the MP state). */
+    public static double speedCap = Double.MAX_VALUE;
+    /** This PC's average wall time per simulation sub-step, reported to the server. */
+    public static volatile float avgSubStepMs;
+
     private static final boolean PAUSED_STEP = "1".equals(System.getProperty("syxmp.pausedstep"));
     private static final boolean NO_MIRROR = "1".equals(System.getProperty("syxmp.nomirror"));
 
@@ -85,7 +90,12 @@ public final class TickController {
         syxmp.steam.SteamMp.pump();
         MainThread.drain();
         syxmp.sync.SyncActions.frame();
+        syxmp.desync.SyncCoordinator.frame();
         DevAuto.gameTick();
+        syxmp.dev.UiRobot.gameTick();
+        syxmp.desync.StateCheck.frame();
+        MpAutosave.frame();
+        Determinism.guardLogFrame();
 
         if (!Multiplayer.active()) {
             vanillaUpdate(game, ds, slowDown);
@@ -114,6 +124,7 @@ public final class TickController {
         lastFrameNanos = now;
         avgFrameMs = avgFrameMs * 0.9f + frameMs * 0.1f;
         reportFrameTime();
+        checkHostAlive();
 
         if (desynced)
             return;
@@ -123,7 +134,7 @@ public final class TickController {
             return;
         }
 
-        if (frozen)
+        if (frozen || syxmp.dev.UiRobot.holdTicks)
             return;
 
         accumMs += frameMs;
@@ -200,6 +211,7 @@ public final class TickController {
             if (cmd.ticks < timer)
                 MpLog.err("late command " + cmd + " at timer " + timer);
             CommandExecutor.execute(cmd);
+            CacheReset.invalidate();
             if (yieldForReload) {
                 // The game is about to be replaced by its own capture taken
                 // at this exact point; the remaining commands of this unit
@@ -215,15 +227,35 @@ public final class TickController {
         double effective = speed;
         if (effective > 25 && GAME.ARMIES().enemy().men() > 0)
             effective = 25;
+        // Dynamic speed limit: the server measures what the slowest PC can simulate and caps the
+        // speed for everyone (a synced command, so identical on every client).
+        if (effective > speedCap)
+            effective = speedCap;
         float timePerTick = TickRate.timePerTick(effective);
         if (timePerTick > 0) {
             timeToTickThrough += 1f;
+            int n = 0;
+            long t0 = System.nanoTime();
             while (timeToTickThrough >= timePerTick) {
                 timeToTickThrough -= timePerTick;
                 runSubStep();
+                n++;
+            }
+            if (n > 0) { // (measurement only: never feeds back into the simulation locally)
+                float ms = (System.nanoTime() - t0) / 1_000_000f / n;
+                avgSubStepMs = avgSubStepMs == 0 ? ms : avgSubStepMs * 0.97f + ms * 0.03f;
             }
         } else if (PAUSED_STEP) {
             runPausedStep();
+        }
+        // Lazily cached army values are computed here, by the simulation, before any UI can.
+        if (currentGame != null) {
+            Multiplayer.ticking = true;
+            try {
+                StateSettle.armies();
+            } finally {
+                Multiplayer.ticking = false;
+            }
         }
         if (!NO_MIRROR)
             mirrorVanillaSpeed();
@@ -247,6 +279,7 @@ public final class TickController {
         syxmp.dev.RndTrace.beginSubStep(GAME.updateI(), timer);
         try {
             RND.setSeed(mixSeed(Multiplayer.session.rngSeed, GAME.updateI()));
+            CacheReset.invalidate();
             // GAME.update(double) is the vanilla manual-tick entry
             // (GAME.java:235: SPEED.speedSet(1.0); game.update(seconds, 0)).
             GAME.update(TickRate.SUBSTEP_DS);
@@ -332,6 +365,23 @@ public final class TickController {
 
     private static long lastKeepAliveMs;
 
+    /** No packet from the host for this long while playing: the connection is dead, rejoin. */
+    private static final long HOST_SILENT_MS = Long.getLong("syxmp.hosttimeout", 30_000);
+
+    /** Client watchdog: the host streams time control many times a second, so silence means the
+     *  connection died without either side being told (Steam); rejoin instead of playing alone. */
+    private static void checkHostAlive() {
+        MultiplayerSession s = Multiplayer.session;
+        if (s == null || s.isHost || s.connection == null || Multiplayer.reloading)
+            return;
+        long silent = System.currentTimeMillis() - s.connection.lastReceivedMs;
+        if (silent > HOST_SILENT_MS) {
+            MpLog.err("nothing from the host for " + silent / 1000 + " s: rejoining");
+            s.connection.lastReceivedMs = System.currentTimeMillis();
+            ClientConnect.resync("host silent for " + silent / 1000 + " s");
+        }
+    }
+
     private static void reportFrameTime() {
         long nowMs = System.currentTimeMillis();
         if (nowMs - lastKeepAliveMs > 2000) {
@@ -346,6 +396,7 @@ public final class TickController {
         ByteWriter w = new ByteWriter(8);
         w.writeFloat(avgFrameMs);
         w.writeInt(timer);
+        w.writeFloat(avgSubStepMs);
         Multiplayer.session.connection.send(Packets.CLIENT_FRAME_TIME, w);
     }
 

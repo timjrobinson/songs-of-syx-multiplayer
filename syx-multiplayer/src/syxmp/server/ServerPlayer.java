@@ -20,7 +20,11 @@ public final class ServerPlayer {
     public Status status = Status.JOINING;
 
     /** Client-reported average frame time in ms (CLIENT_FRAME_TIME). */
+    /** The world blob (save + command log up to that moment) has been sent to this player. */
+    public volatile boolean worldSent;
     public volatile float frameTimeMs = 1000f / 60f;
+    /** The client's average wall time per simulation sub-step (0 = not measured yet). */
+    public volatile float subStepMs;
     /** Timer value the client last reported being at. */
     public volatile int lastReportedTimer;
     /** Server gameTimer when the client last reported. */

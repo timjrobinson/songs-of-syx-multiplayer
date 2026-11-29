@@ -87,8 +87,26 @@ public final class PatchTable {
     /** Deal proposal message accept / decline buttons (SyncActions.dealAcceptClick/dealDeclineClick). */
     public static final int HOOK_DEAL_ACCEPT = 42;
     public static final int HOOK_DEAL_DECLINE = 43;
+    /** Dev: work sub-activity tracing (with -Dsyxmp.enttrace=1): job class, duration, cycle counter. */
+    public static final int HOOK_WORK_ACTIVATE = 44;
+    public static final int HOOK_WORK_RESUME = 45;
+    public static final int HOOK_FETCH_CHECK = 46;
+    public static final int HOOK_DEPOSIT_BITS = 47;
+    public static final int HOOK_PROD_RATE = 48;
 
     // Sync-method hooks (bound to SyncMethod handlers by SyxSync) start at 100.
+    /** UIRoomPlacer.init(blueprint, ...): refused while another player's room plan is in progress (PlacerLock). */
+    public static final int HOOK_PLACER_OPEN = 49;
+    /** HomeInstance.resCount: lazy cache refresh that also turns candles off; sim/command context only in MP. */
+    public static final int HOOK_HOME_RESCOUNT = 50;
+    /** snake2d.Mouse.update: skipped while the dev UI robot drives the pointer (dev.UiRobot). */
+    public static final int HOOK_MOUSE_UPDATE = 51;
+    /** Dev (-Dsyxmp.simwatch=1): sim-state writers called outside the simulation (dev.SimWatch). */
+    public static final int HOOK_SIM_WATCH = 52;
+    /** Floors.setFloorMatch(II): the RENDERER re-matches the floor under walls for tiles on screen. */
+    public static final int HOOK_FLOOR_MATCH = 53;
+    public static final int HOOK_PROMPT_ACTIVATE = 54;
+    public static final int HOOK_PROMPT_ANSWER = 55;
     public static final int HOOK_IMMIGRATION_ADMIT = 100;
 
     public record CallRedirect(
@@ -137,7 +155,42 @@ public final class PatchTable {
                 "game/GAME", "update", "(DD)V",
                 "syxmp/client/TickController", "gameUpdate"));
 
+        // Borderless/fullscreen window: never auto-minimise on focus loss (WindowFix).
+        t.redirects.add(new CallRedirect(
+                "snake2d/GraphicContext", null,
+                "snake2d/SETTINGS", "autoIconify", "()Z",
+                "syxmp/client/WindowFix", "autoIconify"));
+
         // Determinism catalogue ------------------------------------------
+        // Region building PREVIEW levels (RDLevelsTmp): while a player has a region's building panel
+        // open, the region's boosters read the previewed levels instead of the real ones, so the
+        // panel shows projected values. The simulation reads the same boosters: on that player's PC
+        // it ran on the preview (region boost caches differed; click-monkey in the world view).
+        t.redirects.add(new CallRedirect("world/region/building/*", null,
+                "world/region/building/RDLevelsTmp", "level",
+                "(Lworld/region/building/RDBuilding;Lworld/map/regions/Region;)I",
+                "syxmp/client/Determinism", "previewLevel"));
+        // The advisor only ticks while the city view is open (EventAdvisor.java:98): a player on the
+        // world map got different advice events and messages (click-monkey: EVENTS mismatch).
+        t.redirects.add(new CallRedirect("game/events/advice/EventAdvisor", "update",
+                "view/sett/SettView", "isActive", "()Z", "syxmp/client/Determinism", "settViewActive"));
+        // The serial killer does not strike while the player is watching the victim zoomed in
+        // (SerialKiller.java:125): each player has their own camera. In MP nobody "is watching".
+        t.redirects.add(new CallRedirect("settlement/entity/humanoid/ai/crime/SerialKiller$3", null,
+                "view/subview/GameWindow", "zoomout", "()I", "syxmp/client/Determinism", "simZoomout"));
+        // Whether water is frozen is "ice weather x the player's weather-effects graphics setting"
+        // (TWater.java:352): two players with different settings (or one toggling it) had different
+        // ice, so different walkable water, swimming and bleeding draws all winter. In MP the
+        // simulation always uses the full value.
+        t.redirects.add(new CallRedirect("settlement/tilemap/terrain/TWater", "update",
+                "init/settings/S$Setting", "get", "()I", "syxmp/client/Determinism", "simSettingOn"));
+        // Lazily refreshed class-level boosters recompute on every call in MP
+        // (Determinism.uncachedUpdateI): their refresh moment was per client.
+        for (String c : new String[] {"settlement/room/main/RoomUpgrades*", "settlement/room/water/RoomIrrigated*",
+                "settlement/room/water/ROOM_WATER*", "settlement/room/law/police/ROOM_POLICE*",
+                "settlement/stats/muls/StatsMultipliers*"})
+            t.redirects.add(new CallRedirect(c, null, "game/GAME", "updateI", "()I",
+                    "syxmp/client/Determinism", "uncachedUpdateI"));
         // Per-frame game.afterTick() (VIEW.java:193) runs from the lockstep
         // loop in MP instead of once per rendered frame.
         t.redirects.add(new CallRedirect(
@@ -227,6 +280,24 @@ public final class PatchTable {
                         "syxmp/client/DetRnd", "*"));
 
         if ("1".equals(System.getProperty("syxmp.enttrace"))) {
+            String hd = "Lsettlement/entity/humanoid/Humanoid;Lsettlement/entity/humanoid/ai/main/AIManager;";
+            for (String sw : new String[] {"SubWorkHands", "SubWorkTool", "SubWorkThink"}) {
+                t.hooks.add(new EntryHook("settlement/entity/humanoid/ai/work/SubWork$" + sw, "activate",
+                        "(" + hd + "Lsettlement/misc/job/SETT_JOB;)Lsettlement/entity/humanoid/ai/main/AISUB$AISubActivation;",
+                        HOOK_WORK_ACTIVATE));
+                t.hooks.add(new EntryHook("settlement/entity/humanoid/ai/work/SubWork$" + sw, "resume",
+                        "(" + hd + ")Lsettlement/entity/humanoid/ai/main/AISTATE;", HOOK_WORK_RESUME));
+            }
+            t.hooks.add(new EntryHook("settlement/room/industry/module/consumption/RoomConsumption", "shouldFecth",
+                    "(Lsettlement/room/industry/module/IndustryResource;Lsettlement/room/industry/module/ROOM_IDATA_INSTANCE;Lsettlement/room/main/RoomInstance;)Z",
+                    HOOK_FETCH_CHECK));
+            t.hooks.add(new EntryHook("settlement/room/main/job/RoomResDeposit", "jobResourceBitToFetch",
+                    "()Linit/resources/RBIT;", HOOK_DEPOSIT_BITS));
+            t.hooks.add(new EntryHook("settlement/room/main/job/RoomResDeposit", "jobReserve",
+                    "(Linit/resources/RESOURCE;)V", HOOK_DEPOSIT_BITS));
+            t.hooks.add(new EntryHook("settlement/room/industry/module/IndustryUtil", "calcProductionRate",
+                    "(DLsettlement/entity/humanoid/Humanoid;Lsettlement/room/industry/module/IndustryRate;Lgame/boosting/Boostable;Lsettlement/room/main/RoomInstance;)D",
+                    HOOK_PROD_RATE));
             t.hooks.add(new EntryHook("settlement/entity/humanoid/Humanoid", "update", "(D)Z", HOOK_ENT_UPDATE));
             t.hooks.add(new EntryHook("settlement/entity/animal/Animal", "update", "(D)Z", HOOK_ENT_UPDATE));
             t.redirects.add(new CallRedirect("settlement/path/path/SPath", null,
@@ -425,6 +496,37 @@ public final class PatchTable {
         t.hooks.add(new EntryHook(mop + "$Paster", "place", multiPlace, HOOK_MOVE_PASTE));
         t.hooks.add(new EntryHook("view/sett/ui/room/construction/UIRoomPlacer", "init",
                 "(Lsettlement/room/main/Room$RoomInstanceImp;)V", HOOK_REFURNISH));
+        t.hooks.add(new EntryHook("view/sett/ui/room/construction/UIRoomPlacer", "init",
+                "(Lsettlement/room/main/RoomBlueprintImp;II)V", HOOK_PLACER_OPEN));
+        t.hooks.add(new EntryHook("view/sett/ui/room/construction/UIRoomPlacer", "init",
+                "(Lsettlement/room/main/RoomBlueprintImp;Lsettlement/room/main/category/RoomCategorySub;)V", HOOK_PLACER_OPEN));
+        // HomeInstance.resourceAm -> resCount -> unuse -> turnOffLight: a lazily refreshed resource cache
+        // whose refresh also clears the home's "lit" bit and removes its candle lights. The house panel,
+        // tooltips and overlays call resourceAm, so a player looking at homes turned lights off on their
+        // PC only; the next use() then re-lit them there (Light.make draws RND): a two-PC desync ~25 min
+        // into a session. In MP the refresh runs only inside the simulation or a synced command.
+        t.hooks.add(new EntryHook("settlement/room/home/house/HomeInstance", "resCount", "()V", HOOK_HOME_RESCOUNT));
+        // Floors.render calls setFloorMatch for a rolling subset of the tiles on screen: it changes the
+        // saved floor type under walls, per PC, depending on where each player's camera is. Never in MP
+        // (cosmetic: the tile is under a wall).
+        t.hooks.add(new EntryHook("settlement/tilemap/floor/Floors", "setFloorMatch", "(II)V", HOOK_FLOOR_MATCH));
+        // Prompts opened by the simulation (PromptSync): the routed-enemies question after an invasion.
+        t.hooks.add(new EntryHook("view/interrupter/IPromtYesNO", "activate",
+                "(Ljava/lang/CharSequence;Lsnake2d/util/misc/ACTION;Lsnake2d/util/misc/ACTION;Z)V", HOOK_PROMPT_ACTIVATE));
+        t.hooks.add(new EntryHook("settlement/battle/invasion/Invasion$1", "exe", "()V", HOOK_PROMPT_ANSWER));
+        t.hooks.add(new EntryHook("settlement/battle/invasion/Invasion$2", "exe", "()V", HOOK_PROMPT_ANSWER));
+        if ("1".equals(System.getProperty("syxmp.simwatch"))) {
+            for (String[] m : new String[][] {
+                    {"settlement/entity/ESpeed$Imp", "setDirCurrent", "(Lsnake2d/util/datatypes/DIR;)Lsettlement/entity/ESpeed$Imp;"},
+                    {"settlement/entity/ESpeed$Imp", "turn2", "(DD)Lsettlement/entity/ESpeed$Imp;"},
+                    {"settlement/entity/ESpeed$Imp", "setPrevDir", "()V"},
+                    {"settlement/entity/ESpeed$Imp", "setRaw", "(DD)V"}})
+                t.hooks.add(new EntryHook(m[0], m[1], m[2], HOOK_SIM_WATCH));
+        }
+        // (the flags read directly: loading UiRobot here, in premain, would load game classes)
+        if (System.getProperty("syxmp.uijoin") != null || System.getProperty("syxmp.monkey") != null
+                || System.getProperty("syxmp.showcase") != null || System.getProperty("syxmp.purity") != null)
+            t.hooks.add(new EntryHook("snake2d/Mouse", "update", "()Z", HOOK_MOUSE_UPDATE));
         t.redirects.add(new CallRedirect(mop + "*", null, "init/resources/RBIT$RBITImp", "or",
                 "(Linit/resources/RBIT;)Linit/resources/RBIT$RBITImp;", "syxmp/sync/UiRedirects", "rbitOr"));
 
@@ -432,6 +534,11 @@ public final class PatchTable {
         t.redirects.add(new CallRedirect("settlement/room/main/placement/PlacerItemArea", "renderPlaceHolder",
                 "settlement/room/main/placement/RoomPlacer$AutoWalls", "set", "(Z)Lutil/data/BOOLEAN$BOOLEAN_MUTABLE;",
                 "syxmp/sync/UiRedirects", "autoWallsLocal"));
+
+        // Auto employment on/off per room (ModuleEmployment): the blueprint's per-instance flag, read by the sim.
+        t.redirects.add(new CallRedirect("view/sett/ui/room/ModuleEmployment*", null,
+                "settlement/room/main/job/ROOM_EMPLOY_AUTO", "autoEmploy", "(Lsettlement/room/main/Room;Z)V",
+                "syxmp/sync/UiRedirects", "autoEmploy"));
 
         // The deal proposal message's accept / decline buttons: one command each (SyncActions).
         t.hooks.add(new EntryHook("view/ui/diplomacy/UIDipMessDeal$3", "clickA", "()V", HOOK_DEAL_ACCEPT));
@@ -494,6 +601,7 @@ public final class PatchTable {
         "util/rendering/Minimap",          // minimap regeneration (192 draws/tile row) in TileMap.afterTick
         "snake2d/util/light/Fire",         // light flicker (UI light cycle, torches)
         "game/audio/*",                    // random sound variants, only drawn when audible
+        "game/event/actions/_EARTHQUAKE$Imp", // camera shake, only drawn while the city view is open
         // Whole visual layers: sprite composition at load, UI, rendering, menus.
         "util/spritecomposer/*", "init/sprite/*", "util/rendering/*", "snake2d/util/light/*",
         "util/gui/*", "menu/*", "view/*",
@@ -515,6 +623,25 @@ public final class PatchTable {
         {"rShort", "(I)S"}, {"rShort", "()S"}, {"rLong", "()J"}, {"rExpo", "()F"},
         {"rSign", "()D"},
     };
+
+    static final String VISUAL_RND_OWNER = "syxmp/client/VisualRnd";
+
+    /**
+     * Methods of "visual" classes that compute SAVED simulation state and must keep drawing from the
+     * shared RND. RoomSprite.getData/getData2 run when furniture is placed (MapDataF.itemSet, the
+     * house constructor): the result is stored per tile (fData.spriteData), saved, and read by the
+     * sim (HomeInstance.getService: the direction a citizen faces). With these on the per-client
+     * stream every finished house was furnished differently on each PC: the desync that showed up
+     * every few minutes of fast play in the first human sessions.
+     * test/VisualRndAudit lists every method this assumption covers; review it after a game update.
+     */
+    static boolean simMethodInVisualClass(String className, String method) {
+        // AISTATES.AnimationArrays.get picks a random speak/dance/lecture animation: the pick IS the
+        // citizen's AI state and its duration (Animation.activate sets stateTimer) - simulation.
+        if (className.equals("settlement/entity/humanoid/ai/main/AISTATES$AnimationArrays"))
+            return true;
+        return method.equals("getData") || method.equals("getData2");
+    }
 
     private static void addVisualRnd(PatchTable t) {
         for (String cls : VISUAL_RND_CLASSES) {

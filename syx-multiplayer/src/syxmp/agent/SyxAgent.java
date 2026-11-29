@@ -35,6 +35,8 @@ public final class SyxAgent {
         });
         // The menu hook needs a handler before the game reaches the menu;
         // DevAuto is safe to load here (no game classes in its class init).
+        SyncTemplates.registerAt(PatchTable.HOOK_SIM_WATCH, (self, a) -> syxmp.dev.SimWatch.hit());
+        SyncTemplates.registerAt(PatchTable.HOOK_MOUSE_UPDATE, (self, a) -> syxmp.dev.UiRobot.skipMouseUpdate());
         SyncTemplates.registerAt(PatchTable.HOOK_MENU_UPDATE, (self, a) -> {
             syxmp.client.MenuDriver.menuTick(self);
             return false;
@@ -62,6 +64,26 @@ public final class SyxAgent {
         if ("1".equals(System.getProperty("syxmp.enttrace"))) {
             SyncTemplates.registerAt(PatchTable.HOOK_ENT_UPDATE, (self, a) -> {
                 syxmp.dev.EntTrace.onUpdate(self, a);
+                return false;
+            });
+            SyncTemplates.registerAt(PatchTable.HOOK_WORK_ACTIVATE, (self, a) -> {
+                syxmp.dev.EntTrace.onWorkActivate(self, a);
+                return false;
+            });
+            SyncTemplates.registerAt(PatchTable.HOOK_PROD_RATE, (self, a) -> {
+                syxmp.dev.EntTrace.onProdRate(a);
+                return false;
+            });
+            SyncTemplates.registerAt(PatchTable.HOOK_DEPOSIT_BITS, (self, a) -> {
+                syxmp.dev.EntTrace.onDeposit(self, a);
+                return false;
+            });
+            SyncTemplates.registerAt(PatchTable.HOOK_FETCH_CHECK, (self, a) -> {
+                syxmp.dev.EntTrace.onFetchCheck(self, a);
+                return false;
+            });
+            SyncTemplates.registerAt(PatchTable.HOOK_WORK_RESUME, (self, a) -> {
+                syxmp.dev.EntTrace.onWorkResume(self, a);
                 return false;
             });
             SyncTemplates.registerAt(PatchTable.HOOK_SPATH_FIND, (self, a) -> {

@@ -79,9 +79,14 @@ public final class MpPanel extends InterGui {
 
             @Override
             protected void clickA() {
-                ClientConnect.disconnect(Multiplayer.session != null && Multiplayer.session.isHost
-                        ? "host stopped hosting" : "left");
+                // One stray click used to end the session for the host, or drop a player: confirm first.
+                boolean host = Multiplayer.session != null && Multiplayer.session.isHost;
                 hide();
+                view.main.VIEW.inters().yesNo.activate(host
+                        ? "Stop hosting? Every player is disconnected. Save first if you want to keep this session's progress."
+                        : "Leave the multiplayer session?",
+                        () -> ClientConnect.disconnect(host ? "host stopped hosting" : "left"),
+                        snake2d.util.misc.ACTION.NOP, true);
             }
         };
         CLICKABLE pause = new GButt.ButtPanel("pause / resume") {
@@ -224,6 +229,16 @@ public final class MpPanel extends InterGui {
         if (session.isHost && Multiplayer.localServer != null)
             tmp.add(" on port ").add(Multiplayer.localServer.settings.port);
         tmp.add("   tick ").add(TickController.timer).add("   speed ").add(TickController.speed);
+        if (session.isHost) {
+            // Where friends can reach this game (the question every new host asks).
+            UI.FONT().M.render(r, tmp, x, y);
+            y += UI.FONT().M.height() + 4;
+            tmp.clear().add("steam lobby: ").add(syxmp.steam.SteamMp.lobbyOpen() ? "open (friends: multiplayer > friends hosting)"
+                    : "not open (start the game through Steam)");
+            UI.FONT().M.render(r, tmp, x, y);
+            y += UI.FONT().M.height() + 4;
+            tmp.clear().add("address: ").add(HostAddresses.text()).add("  (internet: your public IP, port forwarded)");
+        }
         if (TickController.desynced)
             tmp.add("   DESYNCED");
         else if (TickController.simulatingTarget >= 0)

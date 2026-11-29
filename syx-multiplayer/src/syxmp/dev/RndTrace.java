@@ -66,7 +66,7 @@ public final class RndTrace {
             return;
         try {
             if (out == null) {
-                Path dir = Path.of(System.getProperty("user.home"), ".local", "share", "songsofsyx", "logs");
+                Path dir = syxmp.agent.AgentInstaller.dataDir().resolve("logs");
                 Files.createDirectories(dir);
                 out = Files.newBufferedWriter(dir.resolve("syxmp-rnd.txt"), StandardCharsets.UTF_8);
             }
@@ -104,7 +104,7 @@ public final class RndTrace {
             return;
         restart();
         try {
-            Path dir = Path.of(System.getProperty("user.home"), ".local", "share", "songsofsyx", "logs");
+            Path dir = syxmp.agent.AgentInstaller.dataDir().resolve("logs");
             Files.createDirectories(dir);
             out = Files.newBufferedWriter(dir.resolve("syxmp-rnd.txt"), StandardCharsets.UTF_8);
             out.write("## load timer=" + timer + "\n");
@@ -181,11 +181,18 @@ public final class RndTrace {
     }
 
     /** Write the rolling window to <logs>/syxmp-rnd-desync.txt (both clients call this on a desync). */
+    private static long lastDump;
+
     public static synchronized void dumpRing(String why) {
         if (!ENABLED)
             return;
+        // Keep the first dump of an incident: the host's later dump at the player's disconnect
+        // would overwrite the one taken when the desync was reported, whose ring still covers it.
+        if (System.currentTimeMillis() - lastDump < 60_000)
+            return;
+        lastDump = System.currentTimeMillis();
         try {
-            Path dir = Path.of(System.getProperty("user.home"), ".local", "share", "songsofsyx", "logs");
+            Path dir = syxmp.agent.AgentInstaller.dataDir().resolve("logs");
             Files.createDirectories(dir);
             try (BufferedWriter w = Files.newBufferedWriter(dir.resolve("syxmp-rnd-desync.txt"), StandardCharsets.UTF_8)) {
                 w.write("## dump: " + why + "\n");

@@ -37,6 +37,20 @@ public final class PlayerManager {
         return res;
     }
 
+    /**
+     * Who must receive a command issued now: everyone playing, and everyone who has already been
+     * sent the world and is still loading it. The world blob carries the command log only up to the
+     * moment it was sent, so a command issued while a player loaded was lost for that player (they
+     * joined with different state: a join-time desync whenever the host acted during a join).
+     */
+    public List<ServerPlayer> commandRecipients() {
+        List<ServerPlayer> res = new ArrayList<>();
+        for (ServerPlayer p : players)
+            if (p.status == ServerPlayer.Status.PLAYING || p.worldSent)
+                res.add(p);
+        return res;
+    }
+
     public ServerPlayer host() {
         for (ServerPlayer p : players)
             if (p.isHost())
@@ -79,6 +93,8 @@ public final class PlayerManager {
         if (!players.remove(p))
             return;
         MpLog.info("player " + p.username() + " disconnected: " + reason);
+        if (syxmp.dev.RndTrace.ENABLED) // the desync report may not survive the transport's close (Steam)
+            syxmp.dev.RndTrace.dumpRing("player " + p.username() + " disconnected: " + reason);
         server.freezeManager.onPlayerLeft();
         sendPlayerList();
         if (p.isHost())

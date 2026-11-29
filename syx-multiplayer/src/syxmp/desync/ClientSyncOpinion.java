@@ -30,6 +30,9 @@ public final class ClientSyncOpinion {
     public boolean simulating;
     public long joinPointHash;
     public int joinPointTimer = -1;
+    /** Per-subsystem state hashes taken inside this window by a hash command (dev.SaveDiff); null if none. */
+    public List<String> stateKeys;
+    public List<Long> stateHashes;
 
     public ClientSyncOpinion(int startTimer) {
         this.startTimer = startTimer;
@@ -49,6 +52,12 @@ public final class ClientSyncOpinion {
             w.writeInt(s);
         w.writeInt(joinPointTimer);
         w.writeLong(joinPointHash);
+        w.writeInt(stateKeys == null ? 0 : stateKeys.size());
+        if (stateKeys != null)
+            for (int i = 0; i < stateKeys.size(); i++) {
+                w.writeString(stateKeys.get(i));
+                w.writeLong(stateHashes.get(i));
+            }
     }
 
     public static ClientSyncOpinion deserialize(ByteReader r) {
@@ -65,6 +74,15 @@ public final class ClientSyncOpinion {
             o.commandStates.add(r.readInt());
         o.joinPointTimer = r.readInt();
         o.joinPointHash = r.readLong();
+        n = r.readInt();
+        if (n > 0) {
+            o.stateKeys = new ArrayList<>();
+            o.stateHashes = new ArrayList<>();
+            for (int i = 0; i < n; i++) {
+                o.stateKeys.add(r.readString());
+                o.stateHashes.add(r.readLong());
+            }
+        }
         return o;
     }
 
@@ -72,13 +90,42 @@ public final class ClientSyncOpinion {
     public String compareTo(ClientSyncOpinion other) {
         if (startTimer != other.startTimer)
             return "window mismatch " + startTimer + " vs " + other.startTimer;
-        if (joinPointTimer >= 0 && joinPointTimer == other.joinPointTimer
-                && joinPointHash != other.joinPointHash)
-            return "STATE HASH mismatch at join point " + joinPointTimer;
+        // (The whole-save hash taken at a join point is NOT compared: the save contains per-player
+        // sections - achievement counters, camera, which messages were seen - so with two players
+        // already in the game it differed at every join point and every third join or /joinpoint
+        // was a false desync. The per-section state check does this job, with those sections left out.)
         String r = compareLists(subStepStates, other.subStepStates, "sub-step");
         if (r != null)
             return r + describeSubSteps(other);
         return compareLists(commandStates, other.commandStates, "command");
+    }
+
+    /**
+     * Sections that legitimately differ per player: achievement counters read from the local
+     * profile and each player's own camera/view state. Nothing in the sim reads them.
+     */
+    private static boolean perPlayerSection(String key) {
+        return key.equals("COUNTS") || key.equals("SETT_VIEW") || key.equals("VIEW") || key.startsWith("VIEW_")
+                || key.equals("S_BATTLEVIEW") || key.equals("BATTLE_VIEW");
+    }
+
+    /**
+     * Compare the per-subsystem state hashes both sides took in this window.
+     * @return the names of the sections that differ (space separated), or null if none / not comparable.
+     */
+    public String stateDiff(ClientSyncOpinion other) {
+        if (stateKeys == null || other.stateKeys == null)
+            return null;
+        StringBuilder sb = new StringBuilder();
+        for (int i = 0; i < stateKeys.size(); i++) {
+            String k = stateKeys.get(i);
+            if (perPlayerSection(k))
+                continue;
+            int j = other.stateKeys.indexOf(k);
+            if (j < 0 || !stateHashes.get(i).equals(other.stateHashes.get(j)))
+                sb.append(sb.length() > 0 ? " " : "").append(k);
+        }
+        return sb.length() == 0 ? null : sb.toString();
     }
 
     private String describeSubSteps(ClientSyncOpinion other) {

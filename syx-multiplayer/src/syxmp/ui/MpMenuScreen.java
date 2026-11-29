@@ -61,6 +61,13 @@ public final class MpMenuScreen {
     private boolean showingHost;
     private long lastFriendsRefresh;
 
+    /** Dev: the last constructed screen and its widgets, for the UI robot (dev.UiRobot). */
+    public static volatile MpMenuScreen devLast;
+    public CLICKABLE devJoin;
+    public GInput devName() { return nameInput; }
+    public GInput devAddress() { return addressInput; }
+    public GInput devPort() { return portInput; }
+
     public MpMenuScreen(Consumer<Path> onHost, Runnable onBack) {
         this.onHost = onHost;
         this.onBack = onBack;
@@ -75,23 +82,23 @@ public final class MpMenuScreen {
         // --- inputs -------------------------------------------------------
         StringInputSprite name = new StringInputSprite(15, UI.FONT().M).placeHolder("username");
         name.text().add(MpSettings.defaultUsername());
-        nameInput = new GInput(name);
+        nameInput = new MenuInput(name);
 
         StringInputSprite addr = new StringInputSprite(40, UI.FONT().M).placeHolder("host address");
         addr.text().add(MpSettings.lastAddress());
-        addressInput = new GInput(addr);
+        addressInput = new MenuInput(addr);
 
         StringInputSprite port = new StringInputSprite(5, UI.FONT().M).placeHolder("port");
         port.text().add(Integer.toString(MpSettings.port()));
-        portInput = new GInput(port);
+        portInput = new MenuInput(port);
 
         StringInputSprite pw = new StringInputSprite(32, UI.FONT().M).placeHolder("password (optional)");
         pw.text().add(MpSettings.get("password", ""));
-        passwordInput = new GInput(pw);
+        passwordInput = new MenuInput(pw);
 
         StringInputSprite maxp = new StringInputSprite(2, UI.FONT().M).placeHolder("8");
         maxp.text().add(Integer.toString(MpSettings.getInt("maxPlayers", 8)));
-        maxPlayersInput = new GInput(maxp);
+        maxPlayersInput = new MenuInput(maxp);
         pauseOnJoin = MpSettings.getInt("pauseOnJoin", 1) != 0;
 
         GuiSection form = new GuiSection();
@@ -125,6 +132,7 @@ public final class MpMenuScreen {
 
         // --- actions ------------------------------------------------------
         GuiSection buttons = new GuiSection();
+        devLast = this;
         CLICKABLE join = new MenuScreen.ScreenButton("join game") {
             @Override
             protected void renAction() {
@@ -136,6 +144,7 @@ public final class MpMenuScreen {
                 joinTcp();
             }
         };
+        devJoin = join;
         CLICKABLE host = new MenuScreen.ScreenButton("host a saved game") {
             @Override
             protected void renAction() {
@@ -303,7 +312,7 @@ public final class MpMenuScreen {
                 @Override
                 protected void clickA() {
                     saveInputs();
-                    SteamMp.joinLobby(fl.lobbyId, username());
+                    SteamMp.joinLobby(fl.lobbyId, username(), password());
                 }
             };
             friendsRow(b);

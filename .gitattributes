@@ -1,0 +1,4 @@
+# Shell scripts and sources must stay LF on every OS (Git for Windows would check out CRLF).
+* text=auto eol=lf
+*.sh text eol=lf
+*.jar binary

@@ -36,6 +36,11 @@ public final class CommandExecutor {
                     MpLog.debug("speed set to " + speed + " at " + cmd.ticks);
                 }
                 case PAUSE_ALL -> TickController.speed = 0;
+                case SPEED_CAP -> {
+                    TickController.speedCap = data.readDouble();
+                    MpLog.debug("speed cap " + (TickController.speedCap >= 1e6 ? "off" : (float) TickController.speedCap + "x")
+                            + " at " + cmd.ticks);
+                }
                 case CREATE_JOIN_POINT -> JoinPoints.createJoinPoint(cmd.ticks);
                 case INIT_PLAYER_DATA -> {
                     // Per-player permissions etc.; nothing synced yet
@@ -48,11 +53,14 @@ public final class CommandExecutor {
                     int tool = data.readByte();
                     if (tool == 0)
                         syxmp.dev.SaveDiff.log("t" + cmd.ticks + " by " + cmd.playerId);
+                    else if (tool == 1)
+                        syxmp.dev.DebugAction.run(data.readString());
                     else
                         MpLog.err("unknown debug tool " + tool);
                 }
             }
             syxmp.desync.SyncCoordinator.recordCommand(RND.rInt());
+            syxmp.sync.PlacerLock.afterCommand(cmd.playerId);
         } catch (Exception e) {
             MpLog.err("error executing " + cmd, e);
             GAME.Notify("SyxMP: error executing command " + cmd.type);

@@ -70,6 +70,25 @@ public final class MpTransformer implements ClassFileTransformer {
      * transformer can define the class being transformed (LinkageError
      * "duplicate class definition", seen with UI classes).
      */
+    private static final boolean WRITE_WATCH = "1".equals(System.getProperty("syxmp.writewatch"));
+
+    /** Classes whose writes are watched: any game code (a renderer or a panel writing a simulation field counts). */
+    static boolean writeWatchWriter(String c) {
+        return c.startsWith("settlement/") || c.startsWith("game/") || c.startsWith("world/") || c.startsWith("view/")
+                || c.startsWith("init/") || c.startsWith("util/");
+    }
+
+    /** Simulation classes for the write watch: no UI/rendering classes that live in the same packages. */
+    static boolean writeWatched(String c) {
+        if (!(c.startsWith("settlement/") || c.startsWith("game/") || c.startsWith("world/")))
+            return false;
+        String simple = c.substring(c.lastIndexOf('/') + 1);
+        return !(simple.startsWith("Gui") || simple.startsWith("UI") || simple.contains("Hoverer") || simple.contains("Sprite")
+                || simple.contains("Render") || simple.contains("Debug") || simple.contains("Placer")
+                || c.contains("/placement/") || c.contains("/overlay/") || c.startsWith("game/audio/")
+                || c.startsWith("game/debug/") || c.startsWith("game/save/") || c.contains("/tests/"));
+    }
+
     private static final class SafeClassWriter extends ClassWriter {
         SafeClassWriter(ClassReader reader, int flags) {
             super(reader, flags);
@@ -136,7 +155,8 @@ public final class MpTransformer implements ClassFileTransformer {
             List<PatchTable.CallRedirect> redirects = new ArrayList<>();
             for (PatchTable.CallRedirect r : table.redirects)
                 if (PatchTable.classMatches(r.inClass(), className)
-                        && (r.inMethod() == null || r.inMethod().equals(name)))
+                        && (r.inMethod() == null || r.inMethod().equals(name))
+                        && !(PatchTable.VISUAL_RND_OWNER.equals(r.newOwner()) && PatchTable.simMethodInVisualClass(className, name)))
                     redirects.add(r);
             List<PatchTable.FieldRedirect> fieldRedirects = new ArrayList<>();
             if (!name.equals("<init>") && !name.equals("<clinit>"))
@@ -145,6 +165,44 @@ public final class MpTransformer implements ClassFileTransformer {
                         fieldRedirects.add(r);
             if (!redirects.isEmpty() || !fieldRedirects.isEmpty())
                 mv = new RedirectingMethodVisitor(mv, redirects, fieldRedirects, this);
+
+            // Tick-keyed lazy caches (TickGuardVisitor), unless this class has its own updateI redirect.
+            boolean ownUpdateI = false;
+            for (PatchTable.CallRedirect r : redirects)
+                ownUpdateI |= r.targetOwner().equals("game/GAME") && r.targetName().equals("updateI");
+            if (!ownUpdateI && TickGuardVisitor.applies(className) && !name.equals("<clinit>"))
+                mv = new TickGuardVisitor(mv, () -> {
+                    changed = true;
+                    changedBeyondClinit = true;
+                });
+
+            // Dev (-Dsyxmp.writewatch=1): report every field / array write in the simulation classes
+            // that happens outside the simulation (dev.SimWatch.write).
+            if (WRITE_WATCH && writeWatchWriter(className) && !name.equals("<init>") && !name.equals("<clinit>")) {
+                final boolean arrays = writeWatched(className);
+                final String where = className.substring(className.lastIndexOf('/') + 1) + "." + name;
+                mv = new MethodVisitor(Opcodes.ASM9, mv) {
+                    @Override
+                    public void visitFieldInsn(int opcode, String owner, String fname, String fdesc) {
+                        if ((opcode == Opcodes.PUTFIELD || opcode == Opcodes.PUTSTATIC) && writeWatched(owner)) {
+                            super.visitLdcInsn(owner + "." + fname);
+                            super.visitMethodInsn(Opcodes.INVOKESTATIC, "syxmp/dev/SimWatch", "write", "(Ljava/lang/String;)V", false);
+                        }
+                        super.visitFieldInsn(opcode, owner, fname, fdesc);
+                    }
+
+                    @Override
+                    public void visitInsn(int opcode) {
+                        if (arrays && opcode >= Opcodes.IASTORE && opcode <= Opcodes.SASTORE) {
+                            super.visitLdcInsn("[] in " + where);
+                            super.visitMethodInsn(Opcodes.INVOKESTATIC, "syxmp/dev/SimWatch", "write", "(Ljava/lang/String;)V", false);
+                        }
+                        super.visitInsn(opcode);
+                    }
+                };
+                changed = true;
+                changedBeyondClinit = true;
+            }
 
             for (PatchTable.EntryHook h : table.hooks)
                 if (h.owner().equals(className) && h.name().equals(name) && h.desc().equals(desc)) {
