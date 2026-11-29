@@ -149,6 +149,12 @@ public final class PatchTable {
                 "game/GAME", "update", "(DD)V",
                 "syxmp/client/TickController", "gameUpdate"));
 
+        // Borderless/fullscreen window: never auto-minimise on focus loss (WindowFix).
+        t.redirects.add(new CallRedirect(
+                "snake2d/GraphicContext", null,
+                "snake2d/SETTINGS", "autoIconify", "()Z",
+                "syxmp/client/WindowFix", "autoIconify"));
+
         // Determinism catalogue ------------------------------------------
         // Lazily refreshed class-level boosters recompute on every call in MP
         // (Determinism.uncachedUpdateI): their refresh moment was per client.
