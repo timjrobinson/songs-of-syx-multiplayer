@@ -78,6 +78,7 @@ until that line is gone.
 | World and war | Diplomacy, armies, raids, world battles and tactical battles are synced | Battles and raids have not been run on two PCs yet |
 | Seeing each other | Cursors and chat; each player has their own camera, panels and world-map view | You see results, not the other player's screen |
 | Staying in sync | Every PC checks its whole state against the host every 5 minutes; a drifted PC rejoins on its own in about a minute | A hitch of about a second at each check; long sessions are still being tested |
+| Game speed | Shared speed and pause, up to the game's fastest speed | Capped automatically at what the slowest PC can simulate (shown in the status line) |
 | Saves | Normal saves plus the host's rotating MP-AutoSave | The host's save is the authoritative one |
 
 These summarize recorded test runs, not a promise that every action works. Every desync found
@@ -114,6 +115,9 @@ of [RimWorld Multiplayer](https://github.com/rwmt/Multiplayer). This fork, by
 - **Testing** runs on two real PCs: scripted play, RNG traces from both machines when they
   diverge, and a UI robot that clicks through the real menus, and randomly through the game on
   every PC, so actions whose effect stays on one PC are caught.
+- **Static audits** scan the game's bytecode for the known desync patterns (UI code writing
+  simulation state, per-PC randomness, overrides that bypass a synced method) and run with the
+  test suite; a write watch flags any simulation write made outside a simulation step.
 
 [Engineering status](docs/status-engineering.md) · [Development](docs/development.md) ·
 [Session notes](docs/HANDOFF6.md) · [Sync coverage](docs/sync-coverage.md)

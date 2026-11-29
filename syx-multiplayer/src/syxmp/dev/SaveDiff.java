@@ -182,7 +182,8 @@ public final class SaveDiff {
      * Saved state that is one player's UI cursor, not game state: the "finished rooms" and "broken
      * rooms" notification queues (ROOMS.stats) are consumed by clicking the notification
      * (UINotifications.java:242/254/267/277) and never read by the simulation. They are emptied
-     * while the state is hashed (click-monkey: ROOMS mismatch after a notification click).
+     * while the state is hashed (click-monkey: ROOMS mismatch after a notification click). The same
+     * for the profile titles' "new" badge, cleared by hovering a title (Titles$Butt.hoverInfoGet).
      */
     private static Runnable maskPerPlayer() {
         try {
@@ -191,8 +192,20 @@ public final class SaveDiff {
             Object a = lf.get(fin), b = lf.get(br);
             lf.set(fin, new snake2d.util.sets.QueueInteger(1));
             lf.set(br, new snake2d.util.sets.QueueInteger(1));
+            // Profile titles' "new" badge (PTitles saver): cleared by hovering the title on one PC.
+            Object pt = game.faction.FACTIONS.player().titles;
+            Field tf = ReflectUtil.field(pt.getClass(), "titles");
+            snake2d.util.sets.LIST<?> titles = (snake2d.util.sets.LIST<?>) tf.get(pt);
+            Field nf = titles.size() > 0 ? ReflectUtil.field(titles.get(0).getClass(), "isNew") : null;
+            boolean[] wasNew = new boolean[titles.size()];
+            for (int i = 0; i < wasNew.length; i++) {
+                wasNew[i] = nf.getBoolean(titles.get(i));
+                nf.setBoolean(titles.get(i), false);
+            }
             return () -> {
                 try {
+                    for (int i = 0; i < wasNew.length; i++)
+                        nf.setBoolean(titles.get(i), wasNew[i]);
                     lf.set(fin, a);
                     lf.set(br, b);
                 } catch (IllegalAccessException e) {

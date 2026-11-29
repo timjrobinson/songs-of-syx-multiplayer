@@ -76,7 +76,31 @@ public final class DevAuto {
 
     /** Scripted player actions, issued from UI context so they go through the sync hooks. */
     private static void act(int i) {
-        switch (i % 8) {
+        switch (i % 10) {
+            case 9 -> {
+                // Player credits as the region-building Accept button charges them (PlayBuildingsPop:639):
+                // PCredits.inc overrides FCredits.inc without calling it (found by test/OverrideAudit).
+                MpLog.info("[auto] action: player credits -1 (construction), now "
+                        + (long) game.faction.FACTIONS.player().credits().getD());
+                game.faction.FACTIONS.player().credits().inc(-1, game.faction.FCredits.CTYPE.CONSTRUCTION);
+            }
+            case 8 -> {
+                // House upgrade as the bottom-bar Upgrade tool does it (RoomUpgrader.place ->
+                // Room$RoomInstanceImp.upgradeSet(III) -> HomeInstance.upgradeSet, which never calls
+                // the synced RoomInstance.upgradeSet: HomeInstance extends RoomInstanceImp).
+                settlement.room.home.house.HomeInstance h = null;
+                settlement.room.main.RoomsMap rm = settlement.main.SETT.ROOMS().map;
+                for (int k = 0; k < rm.max() && h == null; k++)
+                    if (rm.getByIndex(k) instanceof settlement.room.home.house.HomeInstance hi
+                            && hi.upgrade() < hi.blueprintI().upgrades().max())
+                        h = hi;
+                if (h == null) {
+                    MpLog.info("[auto] action: no upgradable house");
+                    return;
+                }
+                MpLog.info("[auto] action: upgrade house at " + h.mX() + "," + h.mY() + " from " + h.upgrade());
+                h.upgradeSet(h.mX(), h.mY(), h.upgrade() + 1);
+            }
             case 7 -> {
                 // Home assignment with a UI-local bit set (RoomToolSync): everyone allowed in the first house.
                 settlement.room.home.house.HomeInstance h = null;
@@ -375,7 +399,7 @@ public final class DevAuto {
             } else if (buildStep == 3 && buildFrames >= 210) {
                 buildStep = 4;
                 // PlacerDoor$2 in the play-test log is the door placer (PlacerDoor.java:76; $1 is its undo)
-                view.tool.PlacableMulti door = (view.tool.PlacableMulti) placer.placerDoor;
+                view.tool.PlacableMulti door = placer.placerDoor;
                 // one door per edge (the first spot's outside may be blocked)
                 int[][] edges = {{bX + BW / 2, bY - 1}, {bX + BW / 2, bY + BH}, {bX - 1, bY + BH / 2}, {bX + BW, bY + BH / 2}};
                 for (int[] e : edges) {

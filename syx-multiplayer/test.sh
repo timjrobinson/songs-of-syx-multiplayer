@@ -22,3 +22,7 @@ mkdir -p "$TEST_CLASSES"
 SteamAppId=1162750 "$SYX_JDK/bin/java" \
     -cp "$TEST_CLASSES:$CLASSES:$SYX_GAME_JAR" \
     HeadlessTest
+
+# Static audit: a subclass overriding a synced method runs unhooked (see test/OverrideAudit.java).
+echo "--- override audit"
+"$SYX_JDK/bin/java" -cp "$TEST_CLASSES:$CLASSES:$SYX_GAME_JAR" OverrideAudit "$SYX_GAME_JAR"
