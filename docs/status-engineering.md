@@ -109,6 +109,13 @@ campaign test in [docs/CAMPAIGN-TEST.md](CAMPAIGN-TEST.md) is for.
     list reordering, family-tree removal, hotspot reordering.
   - *Prompts opened by the simulation* (take routed invaders prisoner?) ran their answer on the
     clicking PC only; the answer is now a command (`PromptSync`).
+  - *A graphics setting inside the simulation.* Whether water is frozen was "ice weather x the
+    player's weather-effects setting" (`TWater.update`): two players with different graphics
+    settings had different ice, so different walkable water all winter (found with the two test
+    PCs on different settings: one citizen's bleed roll, then `SETT/ENTETIES`). The simulation
+    now always uses the full value.
+  - *Raid chances* used a player-army power figure refreshed at most every 100 game seconds by
+    the first reader, the raids panel included; the simulation refreshes it itself now.
   - *Per-player flags in shared sections*: the event engine saves its message object including
     the "opened" flag; masked when comparing.
   - **Dynamic speed limit**: every PC reports how long a simulation step takes it; the host
@@ -124,6 +131,14 @@ campaign test in [docs/CAMPAIGN-TEST.md](CAMPAIGN-TEST.md) is for.
 - **Bisecting monkey** (`e2e/monkey-bisect.sh`): one instance clicks at random, the other is an
   idle reference, with a state check every 5 seconds; the first mismatch names the state section
   and the clicks before it. `-Dsyxmp.hashdump=SECTION` then gives the bytes to diff.
+- **Write watch** (`-Dsyxmp.writewatch=1`): every field and array store in the game's
+  simulation classes is instrumented; a store outside a simulation step or a command (rendering,
+  hover, a click that is not a command) is logged with its stack to `<logs>/syxmp-writes.txt`.
+  Run it under the monkey and review the list: lazy caches show up too.
+- **Sweeps**: `e2e/monkey-suite.sh "<seeds>" [seconds] [speed]`; `-Dsyxmp.monkey.view=sbattle|world|sett`
+  pins the monkey to one view; `-Dsyxmp.rndtrace.ring=N` sets how many sub-steps of RNG trace
+  are kept for a desync dump (the default 80 is often shorter than the detection delay).
+  The two test homes deliberately use different graphics settings.
 - **Audits** (run after a game update): `test/VisualRndAudit`, `test/TickGuardAudit`,
   `test/UiWriteAudit` (static bytecode scans of the game jar).
 - **UI purity test** (`-Dsyxmp.purity`): one instance holds the simulation still, does one UI

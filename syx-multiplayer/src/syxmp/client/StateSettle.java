@@ -66,6 +66,10 @@ public final class StateSettle {
             for (util.data.INT_O.INT_OE<world.map.regions.Region> d : vv)
                 for (world.map.regions.Region r : world.WORLD.REGIONS().all())
                     d.set(r, 0);
+            // EventCitizenEmmigrate.shouldEmigrate zeroes a saved counter as a side effect of being
+            // asked (the immigration panel asks every frame).
+            for (init.race.Race r : init.race.RACES.all())
+                GAME.events().riot.shouldEmigrate(r);
             armies();
         } catch (ReflectiveOperationException | RuntimeException e) {
             broken = true;
@@ -103,6 +107,11 @@ public final class StateSettle {
                     s.minimumAmount(a);
                 power.get(a);
             }
+            // game.raiding.RaidingMap: per-region player army power, refreshed at most every 100
+            // game seconds by the first reader (the raids panel included), and a dirty-flag rebuild
+            // of the raid routes. The raid chance per region (UpdaterRegions) is computed from it.
+            if (!world.WORLD.REGIONS().all().isEmpty())
+                GAME.raiders().entry.get(world.WORLD.REGIONS().all().get(0));
         } catch (RuntimeException e) {
             armiesBroken = true;
             MpLog.err("army cache settle failed; disabled", e);

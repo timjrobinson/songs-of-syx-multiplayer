@@ -129,6 +129,13 @@ public final class Determinism {
         return w.zoomout();
     }
 
+    /** Replaces a local graphics setting's get() where the simulation multiplies it into game state: always on in MP. */
+    public static int simSettingOn(init.settings.S.Setting setting) {
+        if (Multiplayer.active())
+            return 1;
+        return setting.get();
+    }
+
     /** Stands in for VIEW.RI() inside the simulation packages (see TickGuardVisitor). */
     public static int renderI() {
         if (Multiplayer.active() && !Multiplayer.reloading && TickController.inLockstep()

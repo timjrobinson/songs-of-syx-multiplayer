@@ -178,6 +178,12 @@ public final class PatchTable {
         // (SerialKiller.java:125): each player has their own camera. In MP nobody "is watching".
         t.redirects.add(new CallRedirect("settlement/entity/humanoid/ai/crime/SerialKiller$3", null,
                 "view/subview/GameWindow", "zoomout", "()I", "syxmp/client/Determinism", "simZoomout"));
+        // Whether water is frozen is "ice weather x the player's weather-effects graphics setting"
+        // (TWater.java:352): two players with different settings (or one toggling it) had different
+        // ice, so different walkable water, swimming and bleeding draws all winter. In MP the
+        // simulation always uses the full value.
+        t.redirects.add(new CallRedirect("settlement/tilemap/terrain/TWater", "update",
+                "init/settings/S$Setting", "get", "()I", "syxmp/client/Determinism", "simSettingOn"));
         // Lazily refreshed class-level boosters recompute on every call in MP
         // (Determinism.uncachedUpdateI): their refresh moment was per client.
         for (String c : new String[] {"settlement/room/main/RoomUpgrades*", "settlement/room/water/RoomIrrigated*",

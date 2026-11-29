@@ -210,6 +210,18 @@ public final class UiRobot {
         } catch (RuntimeException e) {
             return;
         }
+        // -Dsyxmp.monkey.view=sbattle|world|sett: keep the monkey in one view (stress that view's UI).
+        String pin = System.getProperty("syxmp.monkey.view");
+        if (pin != null) {
+            try {
+                view.main.VIEW.ViewSubSimple want = pin.equals("sbattle") ? view.main.VIEW.s().battle
+                        : pin.equals("world") ? view.main.VIEW.world() : view.main.VIEW.s();
+                if (!want.isActive())
+                    want.activate();
+            } catch (RuntimeException e) {
+                MpLog.err("monkey: could not switch view", e);
+            }
+        }
         int w = CORE.getGraphics().nativeWidth, h = CORE.getGraphics().nativeHeight;
         int x = rnd.nextInt(w), y = rnd.nextInt(h);
         move(x, y);
