@@ -35,8 +35,11 @@ public final class UiRobot {
 
     private static final String UIJOIN = System.getProperty("syxmp.uijoin");
     private static final String MONKEY = System.getProperty("syxmp.monkey");
+    /** -Dsyxmp.showcase=1: for README captures: a slow pointer circle (no clicks), one chat line, and
+     *  (joiner) the multiplayer panel open for a while. -Dsyxmp.showcase.chat=TEXT sets the line. */
+    private static final String SHOWCASE = System.getProperty("syxmp.showcase");
     private static final int RATE = Integer.getInteger("syxmp.monkey.rate", 12);
-    public static final boolean ACTIVE = UIJOIN != null || MONKEY != null;
+    public static final boolean ACTIVE = UIJOIN != null || MONKEY != null || SHOWCASE != null;
 
     private static Field fClicks, fClickCurrent, fListener;
     private static Method mAcceptChar;
@@ -180,6 +183,8 @@ public final class UiRobot {
 
     /** Once per game frame (TickController), on every client that has the flag. */
     public static void gameTick() {
+        if (SHOWCASE != null)
+            showcaseTick();
         if (MONKEY == null || !Multiplayer.active() || !TickController.inLockstep() || Multiplayer.reloading
                 || TickController.simulatingTarget >= 0)
             return;
@@ -207,6 +212,32 @@ public final class UiRobot {
             click(MButt.RIGHT, false);
             note("#" + (++clicks) + " R " + x + "," + y + " in " + where);
         } // else: hover only (tooltips, hover handlers)
+    }
+
+    private static int showFrames;
+    private static boolean chatted, panelShown;
+
+    private static void showcaseTick() {
+        if (!Multiplayer.active() || !TickController.inLockstep() || Multiplayer.session.players.size() < 2)
+            return;
+        showFrames++;
+        int w = CORE.getGraphics().nativeWidth, h = CORE.getGraphics().nativeHeight;
+        double t = showFrames / 90.0 + (Multiplayer.session.isHost ? 0 : Math.PI);
+        move((int) (w / 2 + w * 0.22 * Math.cos(t)), (int) (h / 2 + h * 0.22 * Math.sin(t * 1.3)));
+        boolean host = Multiplayer.session.isHost;
+        if (!chatted && showFrames == (host ? 600 : 900)) {
+            chatted = true;
+            String msg = System.getProperty("syxmp.showcase.chat", host ? "Ready to build?" : "Ready, let's go!");
+            syxmp.net.ByteWriter wr = new syxmp.net.ByteWriter();
+            wr.writeString(msg);
+            Multiplayer.session.connection.send(syxmp.common.Packets.CLIENT_CHAT, wr);
+            note("chat: " + msg);
+        }
+        if (!host && !panelShown && showFrames == 1500) {
+            panelShown = true;
+            syxmp.ui.MpPanel.get().open(false);
+            note("opened the multiplayer panel");
+        }
     }
 
     private static void closeEscMenu() {
