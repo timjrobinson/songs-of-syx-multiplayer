@@ -30,6 +30,10 @@ Over upstream 0.3.6:
 - **Two-PC title desync fixed** (upstream's unmerged PR #9): titles are read
   from each player's profile and scale every worker's output; the host's titles
   now apply on every PC.
+- **Home-lights desync fixed.** Looking at houses (panel, tooltips, rendering)
+  refreshed a home's resource cache, which also turned its candles off on that
+  PC only; relighting them later drew a random number on one PC. Found with RNG
+  traces from both machines about 25 minutes into a campaign.
 - **Battle-order leak fixed.** Leftover scratch data from an earlier game in the
   same process was saved into a division's orders, so battle state differed
   between players after every join.
@@ -53,7 +57,15 @@ Two Windows PCs on a LAN (host: desktop, joiner: Ryzen 7 laptop), Elote example
 city, scripted actions on both sides at speed 5. "State checks" are the full
 per-subsystem comparisons against the host.
 
-SOAK_TABLE
+| Run | Conditions | Length | Desyncs | State checks |
+|---|---|---|---|---|
+| Before the first-run fix | joiner on a brand-new install | 8 s | 1 (every time) | – |
+| After the first-run fix | brand-new install, host actions | 9 min | 0 | 9/9 |
+| Joiner builds a room | host and joiner actions | 10 min | 0 | 21/21 |
+| Planning lock | both players planning rooms | 6 min | 0 | 13/13 |
+| Soak | resumed from an MP autosave, 6 autosaves, 228 actions | 30 min | 0 | 16/16 |
+| Before the home-lights fix | host campaign ~25 min in | 7 min | 1 (reproduced twice) | 5/5 |
+| After the home-lights fix | same conditions | 8 min | 0 | 9/9 |
 
 Not yet covered by testing: human play (far more UI paths than the scripts),
 battles and raids on two PCs, sessions of several hours. That is what the

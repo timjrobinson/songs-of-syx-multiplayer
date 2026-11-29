@@ -32,6 +32,15 @@ campaign test, on Windows, with a real second PC.
    `BattleOrderUpdater.Plan`'s static scratch (task/dest/path/prev/current) survives
    from an earlier game in the process and `init()` writes it into the first
    inactive division. The scratch is reset to construction state before binding.
+3. **Home-lights desync** (`HOOK_HOME_RESCOUNT`). RNG traces from both PCs, ~25 min
+   into the host's campaign (reproduced twice at timer ~17.4k/17.8k): the first
+   differing draw was `Light.make` from `HomeInstance.use` -> `POINTLIGHTS.candle`
+   on the host only. `HomeInstance.resourceAm` -> `resCount` -> `unuse` ->
+   `turnOffLight` clears the lit bit and removes candles, and the UI (house panel,
+   hover, render) calls `resourceAm`, so homes went dark per PC. In MP `resCount`
+   runs only in the sim or a command (UI reads the last value). Same conditions
+   afterwards: 8 min, no desync, 9/9 state checks. **Pattern to look for next:
+   lazily refreshed caches with side effects, read by UI.**
 3. **Shared room placer** (`PlacerLock`). Not a desync: the placer is one sim
    object, so staging any blueprint wiped another player's plan in progress. An
    issuer-side lock refuses staging (chat notice) while someone else's plan is
