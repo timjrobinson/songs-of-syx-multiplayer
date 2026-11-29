@@ -61,6 +61,11 @@ public final class TickController {
      * time (maintenance tile updates diverged; see docs/HANDOFF3.md), runs
      * without it stayed in sync. Kept for investigation.
      */
+    /** Highest speed the session may run at (SPEED_CAP command; saved with the MP state). */
+    public static double speedCap = Double.MAX_VALUE;
+    /** This PC's average wall time per simulation sub-step, reported to the server. */
+    public static volatile float avgSubStepMs;
+
     private static final boolean PAUSED_STEP = "1".equals(System.getProperty("syxmp.pausedstep"));
     private static final boolean NO_MIRROR = "1".equals(System.getProperty("syxmp.nomirror"));
 
@@ -90,6 +95,7 @@ public final class TickController {
         syxmp.dev.UiRobot.gameTick();
         syxmp.desync.StateCheck.frame();
         MpAutosave.frame();
+        Determinism.guardLogFrame();
 
         if (!Multiplayer.active()) {
             vanillaUpdate(game, ds, slowDown);
@@ -128,7 +134,7 @@ public final class TickController {
             return;
         }
 
-        if (frozen)
+        if (frozen || syxmp.dev.UiRobot.holdTicks)
             return;
 
         accumMs += frameMs;
@@ -221,15 +227,35 @@ public final class TickController {
         double effective = speed;
         if (effective > 25 && GAME.ARMIES().enemy().men() > 0)
             effective = 25;
+        // Dynamic speed limit: the server measures what the slowest PC can simulate and caps the
+        // speed for everyone (a synced command, so identical on every client).
+        if (effective > speedCap)
+            effective = speedCap;
         float timePerTick = TickRate.timePerTick(effective);
         if (timePerTick > 0) {
             timeToTickThrough += 1f;
+            int n = 0;
+            long t0 = System.nanoTime();
             while (timeToTickThrough >= timePerTick) {
                 timeToTickThrough -= timePerTick;
                 runSubStep();
+                n++;
+            }
+            if (n > 0) { // (measurement only: never feeds back into the simulation locally)
+                float ms = (System.nanoTime() - t0) / 1_000_000f / n;
+                avgSubStepMs = avgSubStepMs == 0 ? ms : avgSubStepMs * 0.97f + ms * 0.03f;
             }
         } else if (PAUSED_STEP) {
             runPausedStep();
+        }
+        // Lazily cached army values are computed here, by the simulation, before any UI can.
+        if (currentGame != null) {
+            Multiplayer.ticking = true;
+            try {
+                StateSettle.armies();
+            } finally {
+                Multiplayer.ticking = false;
+            }
         }
         if (!NO_MIRROR)
             mirrorVanillaSpeed();
@@ -370,6 +396,7 @@ public final class TickController {
         ByteWriter w = new ByteWriter(8);
         w.writeFloat(avgFrameMs);
         w.writeInt(timer);
+        w.writeFloat(avgSubStepMs);
         Multiplayer.session.connection.send(Packets.CLIENT_FRAME_TIME, w);
     }
 

@@ -212,6 +212,15 @@ public final class AutoSyncTable {
         "game/raiding/RaidingCurrent setAllyFight ()V",
         // ---- Player profile
         "game/faction/FBanner bannerTypeSet (I)V",
+        // ---- Tourism: which races may visit (found by the click-monkey: TOURISTS mismatch)
+        "game/tourism/TOURISM permit (Linit/race/Race;Z)V",
+        // ---- Found by test/UiWriteAudit (state-writing methods the UI called directly)
+        "settlement/room/infra/station/StationInstance setPrepared (D)V",
+        "settlement/room/infra/station/StationInstance unreserve (Linit/resources/RESOURCE;)V",
+        "game/faction/player/Player$PlayerRaces order (Linit/race/Race;I)V",
+        "settlement/stats/relation/StatsRelations removeRef (I)V",
+        "settlement/tilemap/SettMarks$SettMark setPosition (I)V",
+        "settlement/stats/law/StatCrime catchh (Linit/race/Race;)V",
     };
 
     /**

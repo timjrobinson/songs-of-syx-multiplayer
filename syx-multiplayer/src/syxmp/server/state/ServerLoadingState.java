@@ -50,6 +50,7 @@ public final class ServerLoadingState extends MpConnectionState {
             w.writeBytes(cmd);
         w.writeString(server.worldData.hostTitles);
         connection.send(Packets.SERVER_WORLD_DATA, w);
+        player.worldSent = true; // from here on commands reach this player directly (same thread: no gap)
         MpLog.info("sent world data to " + player.username()
                 + " (" + server.worldData.savedGame.length + "b save, "
                 + server.worldData.cmds.size() + " cmds)");
@@ -76,6 +77,7 @@ public final class ServerLoadingState extends MpConnectionState {
             case CLIENT_FRAME_TIME -> {
                 player.frameTimeMs = data.readFloat();
                 player.lastReportedTimer = data.readInt();
+                player.subStepMs = data.readFloat();
                 player.lastReportAtTimer = server.gameTimer();
             }
             // Sent by the client's previous game just before it began loading this one: drop them,

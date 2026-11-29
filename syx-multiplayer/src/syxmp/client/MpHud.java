@@ -54,6 +54,8 @@ public final class MpHud {
             sb.append(" | t ").append(TickController.timer)
                     .append('/').append(TickController.tickUntil);
             sb.append(" | speed ").append(TickController.speed);
+            if (TickController.speed > TickController.speedCap)
+                sb.append(" (limited to ").append((int) TickController.speedCap).append("x by the slowest PC)");
             sb.append(" | players ").append(Math.max(1, session.players.size()));
             synchronized (ClientPlayingState.ChatLog.class) {
                 String last = ClientPlayingState.ChatLog.lines.peekLast();

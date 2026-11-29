@@ -38,7 +38,11 @@ public final class UiRobot {
      *  (joiner) the multiplayer panel open for a while. -Dsyxmp.showcase.chat=TEXT sets the line. */
     private static final String SHOWCASE = System.getProperty("syxmp.showcase");
     private static final int RATE = Integer.getInteger("syxmp.monkey.rate", 12);
-    public static final boolean ACTIVE = UIJOIN != null || MONKEY != null || SHOWCASE != null;
+    /** -Dsyxmp.purity=SEED: UI purity test (see purityTick). */
+    private static final String PURITY = System.getProperty("syxmp.purity");
+    public static final boolean ACTIVE = UIJOIN != null || MONKEY != null || SHOWCASE != null || PURITY != null;
+    /** True while the purity test holds the simulation still (TickController runs no Timer unit). */
+    public static volatile boolean holdTicks;
 
     private static Field fClicks, fClickCurrent, fListener;
     private static Method mAcceptChar;
@@ -184,8 +188,15 @@ public final class UiRobot {
     public static void gameTick() {
         if (SHOWCASE != null)
             showcaseTick();
+        if (PURITY != null)
+            purityTick();
         if (MONKEY == null || !Multiplayer.active() || !TickController.inLockstep() || Multiplayer.reloading
                 || TickController.simulatingTarget >= 0)
+            return;
+        // -Dsyxmp.monkey.hostonly=1: only the host clicks (the other side is the reference).
+        if (System.getProperty("syxmp.monkey.hostonly") != null && !Multiplayer.session.isHost)
+            return;
+        if (Multiplayer.session.players.size() < 2 && System.getProperty("syxmp.monkey.hostonly") != null)
             return;
         if (rnd == null)
             rnd = new java.util.Random(Long.parseLong(MONKEY) ^ (Multiplayer.session.isHost ? 0 : 0x5bd1e995L));
@@ -198,6 +209,18 @@ public final class UiRobot {
             }
         } catch (RuntimeException e) {
             return;
+        }
+        // -Dsyxmp.monkey.view=sbattle|world|sett: keep the monkey in one view (stress that view's UI).
+        String pin = System.getProperty("syxmp.monkey.view");
+        if (pin != null) {
+            try {
+                view.main.VIEW.ViewSubSimple want = pin.equals("sbattle") ? view.main.VIEW.s().battle
+                        : pin.equals("world") ? view.main.VIEW.world() : view.main.VIEW.s();
+                if (!want.isActive())
+                    want.activate();
+            } catch (RuntimeException e) {
+                MpLog.err("monkey: could not switch view", e);
+            }
         }
         int w = CORE.getGraphics().nativeWidth, h = CORE.getGraphics().nativeHeight;
         int x = rnd.nextInt(w), y = rnd.nextInt(h);
@@ -237,6 +260,117 @@ public final class UiRobot {
             syxmp.ui.MpPanel.get().open(false);
             note("opened the multiplayer panel");
         }
+    }
+
+    // --- UI purity test ------------------------------------------------------------------------
+
+    private static int pFrames, pPhase, pSteps, pHits;
+    private static java.util.List<SaveDiff.Entry> pBefore;
+    private static String pAction;
+    private static final java.util.Map<String, Integer> pSeen = new java.util.TreeMap<>();
+
+    /**
+     * One instance (hosting, alone). Repeats: let the game run a moment, HOLD the simulation (no
+     * Timer unit, no command, no sub-step), hash the whole saved state per section, do ONE UI thing
+     * (hover, click, right-click, camera jump, zoom), let a few frames render, hash again. In
+     * multiplayer the UI and the renderer must never change saved state by themselves (player
+     * actions become commands, executed later), so any section that changed is a place where one
+     * player's screen alters the game on their PC only: a desync source. Logged with the action;
+     * results in <logs>/syxmp-monkey.txt and the log ("UI MUTATION").
+     */
+    private static void purityTick() {
+        if (!Multiplayer.active() || !TickController.inLockstep() || Multiplayer.reloading
+                || TickController.simulatingTarget >= 0)
+            return;
+        if (rnd == null)
+            rnd = new java.util.Random(Long.parseLong(PURITY));
+        pFrames++;
+        try {
+            switch (pPhase) {
+                case 0 -> { // run normally for a while
+                    if (pFrames < 300 && pSteps == 0 || pFrames < 25)
+                        return;
+                    if (view.main.VIEW.inters().menu.isActivated()) {
+                        closeEscMenu();
+                        return;
+                    }
+                    holdTicks = true;
+                    pFrames = 0;
+                    pPhase = 1;
+                }
+                case 1 -> { // two frames after the hold began: baseline (nothing mid-flight)
+                    if (pFrames < 2)
+                        return;
+                    pBefore = SaveDiff.hashes();
+                    pAction = purityAction();
+                    pFrames = 0;
+                    pPhase = 2;
+                }
+                case 2 -> {
+                    if (pFrames < 4)
+                        return;
+                    java.util.List<SaveDiff.Entry> after = SaveDiff.hashes();
+                    StringBuilder diff = new StringBuilder();
+                    for (int i = 0; i < pBefore.size() && i < after.size(); i++) {
+                        SaveDiff.Entry a = pBefore.get(i), b = after.get(i);
+                        String k = a.key();
+                        if (k.equals("COUNTS") || k.contains("VIEW") || k.equals("SETT") || k.equals("SETT/TMAP"))
+                            continue; // per-player sections and aggregates
+                        if (a.hash() != b.hash() || a.length() != b.length())
+                            diff.append(diff.length() > 0 ? " " : "").append(k);
+                    }
+                    pSteps++;
+                    if (diff.length() > 0) {
+                        pHits++;
+                        String where = view.main.VIEW.current() == null ? "?" : view.main.VIEW.current().getClass().getSimpleName();
+                        Object clicked = Mouse.currentClicked;
+                        String line = "UI MUTATION [" + diff + "] after " + pAction + " in " + where
+                                + (clicked == null ? "" : " clicked=" + clicked.getClass().getName());
+                        pSeen.merge(diff.toString(), 1, Integer::sum);
+                        MpLog.err(line);
+                        note(line);
+                    }
+                    if (pSteps % 25 == 0)
+                        note("purity: " + pSteps + " steps, " + pHits + " mutations " + pSeen);
+                    holdTicks = false;
+                    pFrames = 0;
+                    pPhase = 0;
+                }
+                default -> pPhase = 0;
+            }
+        } catch (RuntimeException e) {
+            MpLog.err("purity step failed", e);
+            holdTicks = false;
+            pPhase = 0;
+            pFrames = 0;
+        }
+    }
+
+    private static String purityAction() {
+        int w = CORE.getGraphics().nativeWidth, h = CORE.getGraphics().nativeHeight;
+        int roll = rnd.nextInt(100);
+        if (roll < 12 && view.main.VIEW.s().isActive()) {
+            int tx = rnd.nextInt(settlement.main.SETT.TWIDTH), ty = rnd.nextInt(settlement.main.SETT.THEIGHT);
+            view.main.VIEW.s().getWindow().centererTile.set(tx, ty);
+            return "camera to tile " + tx + "," + ty;
+        }
+        if (roll < 18 && view.main.VIEW.s().isActive()) {
+            // near the middle of the map, where the city is: what a player looks at
+            int tx = settlement.main.SETT.TWIDTH / 2 + rnd.nextInt(120) - 60, ty = settlement.main.SETT.THEIGHT / 2 + rnd.nextInt(120) - 60;
+            view.main.VIEW.s().getWindow().centererTile.set(tx, ty);
+            return "camera to city tile " + tx + "," + ty;
+        }
+        int x = rnd.nextInt(w), y = rnd.nextInt(h);
+        move(x, y);
+        if (roll < 55) {
+            click(MButt.LEFT, false);
+            return "L click " + x + "," + y;
+        }
+        if (roll < 65) {
+            click(MButt.RIGHT, false);
+            return "R click " + x + "," + y;
+        }
+        return "hover " + x + "," + y;
     }
 
     private static void closeEscMenu() {

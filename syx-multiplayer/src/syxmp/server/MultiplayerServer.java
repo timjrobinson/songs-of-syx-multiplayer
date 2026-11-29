@@ -147,6 +147,7 @@ public final class MultiplayerServer {
         if (realTimeMs > 0)
             realTimeMs = 0;
 
+        updateSpeedCap(now, playing);
         broadcastTimeControl();
 
         // Pace the session at the slowest client's frame time (clamped).
@@ -155,6 +156,45 @@ public final class MultiplayerServer {
         for (ServerPlayer p : playing)
             maxFrame = Math.max(maxFrame, p.frameTimeMs);
         msPerTimerUnit = Math.min(maxFrame, standard * 4f);
+    }
+
+    /** Wall time one Timer unit may spend simulating on the slowest PC (of 16.7 ms; the rest is rendering). */
+    private static final double SIM_BUDGET_MS = Double.parseDouble(System.getProperty("syxmp.simbudget", "9"));
+    private static final boolean SPEED_CAP_ON = !"0".equals(System.getProperty("syxmp.speedcap"));
+    private long nextCapCheckMs;
+    private double capSent = -1;
+    private double worstSmoothed;
+
+    /**
+     * Dynamic speed limit. Every client reports how long one simulation sub-step takes it; the
+     * slowest one decides how many sub-steps fit into a Timer unit, i.e. the highest speed the
+     * session can sustain without that PC falling behind (which stalls everyone). Sent as a command
+     * when it changes by a clear margin, so all clients apply the same limit at the same tick.
+     */
+    private void updateSpeedCap(long now, List<ServerPlayer> playing) {
+        if (!SPEED_CAP_ON || now < nextCapCheckMs || playing.isEmpty())
+            return;
+        nextCapCheckMs = now + 3000;
+        double worst = 0;
+        for (ServerPlayer p : playing)
+            worst = Math.max(worst, p.subStepMs);
+        if (worst <= 0)
+            return; // nothing measured yet
+        // Smooth it: lower the limit quickly when a PC struggles, raise it slowly.
+        worstSmoothed = worstSmoothed == 0 ? worst : worst > worstSmoothed ? worstSmoothed * 0.5 + worst * 0.5
+                : worstSmoothed * 0.85 + worst * 0.15;
+        worst = worstSmoothed;
+        // sub-steps per Timer unit the slowest PC affords, as a speed (16 sub-steps/s at 60 units/s)
+        double cap = SIM_BUDGET_MS / worst * TickRate.TIMER_HZ / TickRate.SUBSTEPS_PER_SECOND;
+        cap = cap >= 250 ? Double.MAX_VALUE : Math.max(1.0, Math.floor(cap));
+        boolean change = capSent < 0 || (cap == Double.MAX_VALUE) != (capSent == Double.MAX_VALUE)
+                || cap < capSent * 0.75 || cap > capSent * 1.5;
+        if (!change)
+            return;
+        capSent = cap;
+        commands.speedCap(cap);
+        MpLog.info("speed cap " + (cap == Double.MAX_VALUE ? "off" : (int) cap + "x") + " (slowest PC: "
+                + String.format("%.2f", worst) + " ms per sub-step)");
     }
 
     /** Someone must be within 40 ticks of the clock and nobody beyond MAX_BEHIND. */

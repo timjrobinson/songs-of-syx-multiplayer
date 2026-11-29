@@ -114,6 +114,10 @@ public final class Hooks {
         SyncTemplates.registerAt(PatchTable.HOOK_REFURNISH,
                 (self, args) -> syxmp.sync.PlacerLock.refuse(self, args) || syxmp.sync.RoomToolSync.refurnishInit(self, args));
         SyncTemplates.registerAt(PatchTable.HOOK_PLACER_OPEN, syxmp.sync.PlacerLock::refuse);
+        SyncTemplates.registerAt(PatchTable.HOOK_FLOOR_MATCH, (self, args) -> Multiplayer.active()
+                && !Multiplayer.ticking && !Multiplayer.executingCmds && !Multiplayer.reloading);
+        SyncTemplates.registerAt(PatchTable.HOOK_PROMPT_ACTIVATE, syxmp.sync.PromptSync::onActivate);
+        SyncTemplates.registerAt(PatchTable.HOOK_PROMPT_ANSWER, syxmp.sync.PromptSync::onAnswer);
         SyncTemplates.registerAt(PatchTable.HOOK_HOME_RESCOUNT, (self, args) -> Multiplayer.active()
                 && !Multiplayer.ticking && !Multiplayer.executingCmds && !Multiplayer.reloading);
         SyncTemplates.registerAt(PatchTable.HOOK_DEAL_ACCEPT, syxmp.sync.SyncActions::dealAcceptClick);

@@ -172,6 +172,9 @@ public final class SyncCoordinator {
             all.remove("SETT");
             all.remove("SETT/TMAP");
         }
+        for (String k : new java.util.ArrayList<>(all))
+            if (k.startsWith("WORLD/"))
+                all.remove("WORLD"); // aggregate of the WORLD/* systems
         for (String k : all)
             if (mismatchedBeforeResync.contains(k) && tolerated.add(k))
                 MpLog.err("state section " + k + " differs again right after a resync: ignoring it for this session");

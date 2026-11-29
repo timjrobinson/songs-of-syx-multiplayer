@@ -63,6 +63,8 @@ public final class SyncActions {
     static final byte WORLD_BATTLE = 6;
     /** Deal proposal message accepted / declined (UIDipMessDeal buttons). */
     static final byte DEAL_ACCEPT = 26, DEAL_DECLINE = 27;
+    /** Answer to a prompt the simulation opened (PromptSync). */
+    static final byte PROMPT_ANSWER = 28;
 
     private SyncActions() {
     }
@@ -589,6 +591,7 @@ public final class SyncActions {
             case HOME_ASSIGN, RACE_ASSIGN, HOME_ODD, HOSPITAL_FETCH, MOVE_AUTO, MOVE_SET, MOVE_REMOVE, MOVE_PASTE, REFURNISH ->
                 RoomToolSync.execute(kind, data);
             case GEN_BATTLE -> GenBattleSync.execute(data);
+            case PROMPT_ANSWER -> PromptSync.execute(data);
             default -> MpLog.err("unknown action kind " + kind);
         }
     }

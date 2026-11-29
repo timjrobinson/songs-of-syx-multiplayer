@@ -103,6 +103,10 @@ public final class PatchTable {
     public static final int HOOK_MOUSE_UPDATE = 51;
     /** Dev (-Dsyxmp.simwatch=1): sim-state writers called outside the simulation (dev.SimWatch). */
     public static final int HOOK_SIM_WATCH = 52;
+    /** Floors.setFloorMatch(II): the RENDERER re-matches the floor under walls for tiles on screen. */
+    public static final int HOOK_FLOOR_MATCH = 53;
+    public static final int HOOK_PROMPT_ACTIVATE = 54;
+    public static final int HOOK_PROMPT_ANSWER = 55;
     public static final int HOOK_IMMIGRATION_ADMIT = 100;
 
     public record CallRedirect(
@@ -158,6 +162,28 @@ public final class PatchTable {
                 "syxmp/client/WindowFix", "autoIconify"));
 
         // Determinism catalogue ------------------------------------------
+        // Region building PREVIEW levels (RDLevelsTmp): while a player has a region's building panel
+        // open, the region's boosters read the previewed levels instead of the real ones, so the
+        // panel shows projected values. The simulation reads the same boosters: on that player's PC
+        // it ran on the preview (region boost caches differed; click-monkey in the world view).
+        t.redirects.add(new CallRedirect("world/region/building/*", null,
+                "world/region/building/RDLevelsTmp", "level",
+                "(Lworld/region/building/RDBuilding;Lworld/map/regions/Region;)I",
+                "syxmp/client/Determinism", "previewLevel"));
+        // The advisor only ticks while the city view is open (EventAdvisor.java:98): a player on the
+        // world map got different advice events and messages (click-monkey: EVENTS mismatch).
+        t.redirects.add(new CallRedirect("game/events/advice/EventAdvisor", "update",
+                "view/sett/SettView", "isActive", "()Z", "syxmp/client/Determinism", "settViewActive"));
+        // The serial killer does not strike while the player is watching the victim zoomed in
+        // (SerialKiller.java:125): each player has their own camera. In MP nobody "is watching".
+        t.redirects.add(new CallRedirect("settlement/entity/humanoid/ai/crime/SerialKiller$3", null,
+                "view/subview/GameWindow", "zoomout", "()I", "syxmp/client/Determinism", "simZoomout"));
+        // Whether water is frozen is "ice weather x the player's weather-effects graphics setting"
+        // (TWater.java:352): two players with different settings (or one toggling it) had different
+        // ice, so different walkable water, swimming and bleeding draws all winter. In MP the
+        // simulation always uses the full value.
+        t.redirects.add(new CallRedirect("settlement/tilemap/terrain/TWater", "update",
+                "init/settings/S$Setting", "get", "()I", "syxmp/client/Determinism", "simSettingOn"));
         // Lazily refreshed class-level boosters recompute on every call in MP
         // (Determinism.uncachedUpdateI): their refresh moment was per client.
         for (String c : new String[] {"settlement/room/main/RoomUpgrades*", "settlement/room/water/RoomIrrigated*",
@@ -480,6 +506,15 @@ public final class PatchTable {
         // PC only; the next use() then re-lit them there (Light.make draws RND): a two-PC desync ~25 min
         // into a session. In MP the refresh runs only inside the simulation or a synced command.
         t.hooks.add(new EntryHook("settlement/room/home/house/HomeInstance", "resCount", "()V", HOOK_HOME_RESCOUNT));
+        // Floors.render calls setFloorMatch for a rolling subset of the tiles on screen: it changes the
+        // saved floor type under walls, per PC, depending on where each player's camera is. Never in MP
+        // (cosmetic: the tile is under a wall).
+        t.hooks.add(new EntryHook("settlement/tilemap/floor/Floors", "setFloorMatch", "(II)V", HOOK_FLOOR_MATCH));
+        // Prompts opened by the simulation (PromptSync): the routed-enemies question after an invasion.
+        t.hooks.add(new EntryHook("view/interrupter/IPromtYesNO", "activate",
+                "(Ljava/lang/CharSequence;Lsnake2d/util/misc/ACTION;Lsnake2d/util/misc/ACTION;Z)V", HOOK_PROMPT_ACTIVATE));
+        t.hooks.add(new EntryHook("settlement/battle/invasion/Invasion$1", "exe", "()V", HOOK_PROMPT_ANSWER));
+        t.hooks.add(new EntryHook("settlement/battle/invasion/Invasion$2", "exe", "()V", HOOK_PROMPT_ANSWER));
         if ("1".equals(System.getProperty("syxmp.simwatch"))) {
             for (String[] m : new String[][] {
                     {"settlement/entity/ESpeed$Imp", "setDirCurrent", "(Lsnake2d/util/datatypes/DIR;)Lsettlement/entity/ESpeed$Imp;"},
@@ -564,6 +599,7 @@ public final class PatchTable {
         "util/rendering/Minimap",          // minimap regeneration (192 draws/tile row) in TileMap.afterTick
         "snake2d/util/light/Fire",         // light flicker (UI light cycle, torches)
         "game/audio/*",                    // random sound variants, only drawn when audible
+        "game/event/actions/_EARTHQUAKE$Imp", // camera shake, only drawn while the city view is open
         // Whole visual layers: sprite composition at load, UI, rendering, menus.
         "util/spritecomposer/*", "init/sprite/*", "util/rendering/*", "snake2d/util/light/*",
         "util/gui/*", "menu/*", "view/*",
@@ -585,6 +621,25 @@ public final class PatchTable {
         {"rShort", "(I)S"}, {"rShort", "()S"}, {"rLong", "()J"}, {"rExpo", "()F"},
         {"rSign", "()D"},
     };
+
+    static final String VISUAL_RND_OWNER = "syxmp/client/VisualRnd";
+
+    /**
+     * Methods of "visual" classes that compute SAVED simulation state and must keep drawing from the
+     * shared RND. RoomSprite.getData/getData2 run when furniture is placed (MapDataF.itemSet, the
+     * house constructor): the result is stored per tile (fData.spriteData), saved, and read by the
+     * sim (HomeInstance.getService: the direction a citizen faces). With these on the per-client
+     * stream every finished house was furnished differently on each PC: the desync that showed up
+     * every few minutes of fast play in the first human sessions.
+     * test/VisualRndAudit lists every method this assumption covers; review it after a game update.
+     */
+    static boolean simMethodInVisualClass(String className, String method) {
+        // AISTATES.AnimationArrays.get picks a random speak/dance/lecture animation: the pick IS the
+        // citizen's AI state and its duration (Animation.activate sets stateTimer) - simulation.
+        if (className.equals("settlement/entity/humanoid/ai/main/AISTATES$AnimationArrays"))
+            return true;
+        return method.equals("getData") || method.equals("getData2");
+    }
 
     private static void addVisualRnd(PatchTable t) {
         for (String cls : VISUAL_RND_CLASSES) {

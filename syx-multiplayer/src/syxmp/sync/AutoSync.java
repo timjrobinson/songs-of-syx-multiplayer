@@ -158,6 +158,55 @@ public final class AutoSync {
      */
     private static final String[] LOCAL_TARGETS = {"game.faction.diplomacy.DIP#s.dealTmp"};
 
+    private static Object dealScratchRoot;
+    private static java.util.Set<Object> dealScratch;
+
+    /** Is this object part of DIP's scratch deal (DIP#s.dealTmp), whatever path the index gave it? */
+    private static boolean underDealScratch(Object o) {
+        try {
+            Object dip = syxmp.util.ReflectUtil.field(game.faction.diplomacy.DIP.class, "s").get(null);
+            if (dip == null)
+                return false;
+            Object root = syxmp.util.ReflectUtil.field(dip.getClass(), "dealTmp").get(dip);
+            if (root != dealScratchRoot) {
+                dealScratchRoot = root;
+                dealScratch = java.util.Collections.newSetFromMap(new java.util.IdentityHashMap<>());
+                collect(root, 0);
+                collect(syxmp.util.ReflectUtil.field(dip.getClass(), "dealTmp2").get(dip), 0);
+            }
+            return dealScratch.contains(o);
+        } catch (ReflectiveOperationException | RuntimeException e) {
+            return false;
+        }
+    }
+
+    private static void collect(Object o, int depth) throws IllegalAccessException {
+        if (o == null || depth > 6 || dealScratch.size() > 5000 || !dealScratch.add(o))
+            return;
+        Class<?> c = o.getClass();
+        if (c.isArray()) {
+            if (!c.getComponentType().isPrimitive())
+                for (Object e : (Object[]) o)
+                    collect(e, depth + 1);
+            return;
+        }
+        String n = c.getName();
+        // stay inside the deal: its own classes, the generic value holders and containers it is made of
+        if (!(n.startsWith("game.faction.diplomacy.deal.") || n.startsWith("util.data.") || n.startsWith("snake2d.util.sets.")))
+            return;
+        for (Class<?> k = c; k != null && k != Object.class; k = k.getSuperclass())
+            for (java.lang.reflect.Field f : k.getDeclaredFields()) {
+                if (java.lang.reflect.Modifier.isStatic(f.getModifiers()) || f.getType().isPrimitive())
+                    continue;
+                try {
+                    f.setAccessible(true);
+                } catch (RuntimeException e) {
+                    continue;
+                }
+                collect(f.get(o), depth + 1);
+            }
+    }
+
     private static boolean send(String key, Object self, Object[] args, Class<?>[] types) {
         String target;
         if (self == null) {
@@ -171,6 +220,16 @@ public final class AutoSync {
             for (String local : LOCAL_TARGETS)
                 if (target.startsWith(local))
                     return false;
+            // The same scratch deal is reachable by other routes (the index returns whichever path it
+            // found first, e.g. WORLD#w.pathing.regFinder.lastTreaty.this$0.deal...): dragging a
+            // slider in the diplomacy screen then sent a command per frame. Test by identity as well.
+            if (underDealScratch(self))
+                return false;
+            // WRegFinder.lastTreaty / lastSelector are per-PC "last used" references: a path through
+            // them reaches whatever draft deal a UI screen (UIDiplomacy, UIFactions) last evaluated
+            // and resolves to something else, or nothing, on the other PCs. Such drafts are local.
+            if (target.contains(".regFinder.last"))
+                return false;
         }
         ByteWriter w = new ByteWriter(128);
         w.writeString(key);

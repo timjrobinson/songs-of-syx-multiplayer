@@ -86,6 +86,8 @@ public final class SaveTransfer {
         BattleSync.reset();
         syxmp.sync.BattleOrderSync.reset();
         syxmp.sync.PlacerLock.reset();
+        syxmp.agent.TickGuards.reset();
+        syxmp.sync.PromptSync.reset();
         syxmp.sync.WorldBattleSync.reset();
         syxmp.sync.GenBattleSync.reset();
         syxmp.sync.ObjectPaths.invalidate();
@@ -128,6 +130,7 @@ public final class SaveTransfer {
     /** Serialize the running game to .save-format bytes, entirely in memory. */
     public static Capture capture() {
         long start = System.currentTimeMillis();
+        StateSettle.run();
         try {
             Path dummy = Files.createTempDirectory("syxmp").resolve("capture.save");
             FilePutter fp = new FilePutter(dummy, 120 * SETT.TAREA);
