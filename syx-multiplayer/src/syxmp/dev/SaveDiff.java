@@ -193,6 +193,31 @@ public final class SaveDiff {
               .append(" item=").append(SETT.ROOMS().fData.item.get(x, y) == null ? "-" : SETT.ROOMS().fData.item.get(x, y).group.index());
         }
         MpLog.info(sb.toString());
+        try { // a house under the first probed tile: its variant and every tile's sprite + data
+            String[] p0 = TILEPROBE.split(";")[0].split(",");
+            settlement.room.main.Room r = SETT.ROOMS().map.get(Integer.parseInt(p0[0].trim()), Integer.parseInt(p0[1].trim()));
+            if (r != null && r.getClass().getName().endsWith("HomeInstance")) {
+                StringBuilder hb = new StringBuilder("[probe-house] u" + GAME.updateI());
+                hb.append(" random=").append(ReflectUtil.field(r.getClass(), "random").get(r));
+                hb.append(" bitData=").append(ReflectUtil.field(r.getClass(), "bitData").get(r));
+                Method sp = r.getClass().getDeclaredMethod("sprite", int.class, int.class);
+                sp.setAccessible(true);
+                snake2d.util.datatypes.RECTANGLE tb = (snake2d.util.datatypes.RECTANGLE) ReflectUtil.field(r.getClass(), "tiles").get(r);
+                hb.append(" body=").append(tb.x1()).append(',').append(tb.y1()).append('+').append(tb.width()).append('x').append(tb.height());
+                for (int y = tb.y1(); y < tb.y2(); y++)
+                    for (int x = tb.x1(); x < tb.x2(); x++) {
+                        if (SETT.ROOMS().map.get(x, y) != r)
+                            continue;
+                        Object spr = sp.invoke(r, x, y);
+                        hb.append(" | ").append(x).append(',').append(y).append(' ')
+                          .append(spr == null ? "-" : Integer.toHexString(System.identityHashCode(spr) & 0xfff) + ":" + spr.getClass().getName().replace("settlement.room.home.house.", ""))
+                          .append('=').append(SETT.ROOMS().fData.spriteData.get(x, y));
+                    }
+                MpLog.info(hb.toString());
+            }
+        } catch (Exception e) {
+            MpLog.err("house probe failed", e);
+        }
     }
 
     private static long part(FilePutter fp, ByteBuffer buf, Runnable save) {

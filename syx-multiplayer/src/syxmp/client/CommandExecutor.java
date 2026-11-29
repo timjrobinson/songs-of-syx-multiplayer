@@ -36,6 +36,11 @@ public final class CommandExecutor {
                     MpLog.debug("speed set to " + speed + " at " + cmd.ticks);
                 }
                 case PAUSE_ALL -> TickController.speed = 0;
+                case SPEED_CAP -> {
+                    TickController.speedCap = data.readDouble();
+                    MpLog.debug("speed cap " + (TickController.speedCap >= 1e6 ? "off" : (float) TickController.speedCap + "x")
+                            + " at " + cmd.ticks);
+                }
                 case CREATE_JOIN_POINT -> JoinPoints.createJoinPoint(cmd.ticks);
                 case INIT_PLAYER_DATA -> {
                     // Per-player permissions etc.; nothing synced yet

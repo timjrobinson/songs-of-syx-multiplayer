@@ -185,6 +185,7 @@ public final class EntTrace {
             if (self instanceof settlement.entity.humanoid.Humanoid h) {
                 // velocity, AI state and current path node: the inputs of the next move
                 sb.append(" v=").append((float) h.speed.x()).append(',').append((float) h.speed.y());
+                sb.append(" d=").append(h.speed.dir().id());
                 if (h.ai() instanceof settlement.entity.humanoid.ai.main.AIManager m) {
                     Object st = m.state();
                     // full names: the states are anonymous classes (simple name is empty)

@@ -33,6 +33,7 @@ public final class ServerPlayingState extends MpConnectionState {
             case CLIENT_FRAME_TIME -> {
                 player.frameTimeMs = data.readFloat();
                 player.lastReportedTimer = data.readInt();
+                player.subStepMs = data.readFloat();
                 player.lastReportAtTimer = server.gameTimer();
             }
             case CLIENT_KEEP_ALIVE -> {

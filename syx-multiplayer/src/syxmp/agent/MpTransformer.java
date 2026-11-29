@@ -136,7 +136,8 @@ public final class MpTransformer implements ClassFileTransformer {
             List<PatchTable.CallRedirect> redirects = new ArrayList<>();
             for (PatchTable.CallRedirect r : table.redirects)
                 if (PatchTable.classMatches(r.inClass(), className)
-                        && (r.inMethod() == null || r.inMethod().equals(name)))
+                        && (r.inMethod() == null || r.inMethod().equals(name))
+                        && !(PatchTable.VISUAL_RND_OWNER.equals(r.newOwner()) && PatchTable.simMethodInVisualClass(className, name)))
                     redirects.add(r);
             List<PatchTable.FieldRedirect> fieldRedirects = new ArrayList<>();
             if (!name.equals("<init>") && !name.equals("<clinit>"))

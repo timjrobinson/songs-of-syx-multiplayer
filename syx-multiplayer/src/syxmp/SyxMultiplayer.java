@@ -27,7 +27,7 @@ import view.interrupter.IDebugPanel;
  */
 public class SyxMultiplayer implements SCRIPT {
 
-    private static final int SAVE_VERSION = 2;
+    private static final int SAVE_VERSION = 3;
     private static boolean registered;
 
     @Override
@@ -163,6 +163,8 @@ public class SyxMultiplayer implements SCRIPT {
             // differently after the next speed change (live-test desync).
             file.f(TickController.timeToTickThrough);
             file.d(TickController.prevNonZeroSpeed);
+            // v3: the dynamic speed limit is sim state too (it decides the sub-steps per Timer unit).
+            file.d(TickController.speedCap);
         }
 
         @Override
@@ -179,7 +181,9 @@ public class SyxMultiplayer implements SCRIPT {
                 accum = file.f();
                 prevSpeed = file.d();
             }
+            double cap = version >= 3 ? file.d() : Double.MAX_VALUE;
             if (Multiplayer.active()) {
+                TickController.speedCap = cap;
                 TickController.speed = speed;
                 TickController.timeToTickThrough = accum;
                 TickController.prevNonZeroSpeed = prevSpeed;

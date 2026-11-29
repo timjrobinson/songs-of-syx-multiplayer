@@ -22,7 +22,9 @@ public enum CommandType {
     /** byte kind + placable path + tiles/area — map tool placement (ToolSync). */
     TOOL,
     /** byte kind + payload — composite UI actions: event choice, deal, tribute, region buildings, battle orders (SyncActions/BattleOrderSync). */
-    ACTION;
+    ACTION,
+    /** double cap: server-issued, the highest game speed every PC in the session can sustain. */
+    SPEED_CAP;
 
     private static final CommandType[] VALUES = values();
 

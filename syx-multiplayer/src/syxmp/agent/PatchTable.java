@@ -586,6 +586,25 @@ public final class PatchTable {
         {"rSign", "()D"},
     };
 
+    static final String VISUAL_RND_OWNER = "syxmp/client/VisualRnd";
+
+    /**
+     * Methods of "visual" classes that compute SAVED simulation state and must keep drawing from the
+     * shared RND. RoomSprite.getData/getData2 run when furniture is placed (MapDataF.itemSet, the
+     * house constructor): the result is stored per tile (fData.spriteData), saved, and read by the
+     * sim (HomeInstance.getService: the direction a citizen faces). With these on the per-client
+     * stream every finished house was furnished differently on each PC: the desync that showed up
+     * every few minutes of fast play in the first human sessions.
+     * test/VisualRndAudit lists every method this assumption covers; review it after a game update.
+     */
+    static boolean simMethodInVisualClass(String className, String method) {
+        // AISTATES.AnimationArrays.get picks a random speak/dance/lecture animation: the pick IS the
+        // citizen's AI state and its duration (Animation.activate sets stateTimer) - simulation.
+        if (className.equals("settlement/entity/humanoid/ai/main/AISTATES$AnimationArrays"))
+            return true;
+        return method.equals("getData") || method.equals("getData2");
+    }
+
     private static void addVisualRnd(PatchTable t) {
         for (String cls : VISUAL_RND_CLASSES) {
             for (String[] m : RND_METHODS)
