@@ -145,6 +145,21 @@ Zip them per machine and attach the zips to the issue together with what the
 players were doing at the time.
 
 
+## Contributing
+
+This is an **open-source project and contributions are welcome**: code, testing, bug reports and
+documentation. Good places to start:
+
+- **Play and report.** A [desync or crash report](https://github.com/Stonefletcher-Productions-LLC/stonefletcher-songs-of-syx-multiplayer/issues/new/choose)
+  with logs from every PC is the most valuable contribution right now.
+- **Sync the remaining actions.** Lines starting `UNSYNCED (local only)` in `syxmp.log` name an
+  action that still runs on one PC only, with the screen it came from; each one is a small,
+  self-contained fix.
+- **Test other setups:** Linux, macOS, Steam Deck, more than two players, long campaigns.
+
+You need your own copy of the game to build (the mod compiles against it; the game is never
+committed). Start with [CONTRIBUTING.md](CONTRIBUTING.md) and [docs/development.md](docs/development.md).
+
 ## Credits and license
 
 [MIT](LICENSE). Original mod by Tim Robinson; this fork by Stonefletcher Productions LLC.

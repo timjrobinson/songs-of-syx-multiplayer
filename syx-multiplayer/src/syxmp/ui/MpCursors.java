@@ -101,6 +101,14 @@ public final class MpCursors {
     public static void render(SPRITE_RENDERER r) {
         if (remote.isEmpty() || !VIEW.s().isActive())
             return;
+        // The Esc menu (and its save/load/settings screens) and the load screen are drawn over the
+        // settlement view without deactivating it: other players' cursors were drawn on top of them.
+        try {
+            if (VIEW.inters().menu.isActivated() || VIEW.inters().load.isActivated())
+                return;
+        } catch (RuntimeException e) {
+            return;
+        }
         GameWindow win = VIEW.s().getWindow();
         int zoom = win.zoomout();
         long now = System.currentTimeMillis();
