@@ -48,11 +48,14 @@ public final class CommandExecutor {
                     int tool = data.readByte();
                     if (tool == 0)
                         syxmp.dev.SaveDiff.log("t" + cmd.ticks + " by " + cmd.playerId);
+                    else if (tool == 1)
+                        syxmp.dev.DebugAction.run(data.readString());
                     else
                         MpLog.err("unknown debug tool " + tool);
                 }
             }
             syxmp.desync.SyncCoordinator.recordCommand(RND.rInt());
+            syxmp.sync.PlacerLock.afterCommand(cmd.playerId);
         } catch (Exception e) {
             MpLog.err("error executing " + cmd, e);
             GAME.Notify("SyxMP: error executing command " + cmd.type);

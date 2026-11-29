@@ -6,9 +6,16 @@ set -u
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 PROJ="$(cd "$HERE/../.." && pwd)"
 LOGDIR="${LOGDIR:-$HERE/logs}"; mkdir -p "$LOGDIR"
-"$HERE/kill-games.sh"; sleep 2
-rm -f ~/.local/share/songsofsyx/logs/syxmp-rnd.txt "$PROJ/.mp-test-home/.local/share/songsofsyx/logs/syxmp-rnd.txt"
-nohup setsid "$HERE/run-instance.sh" "$LOGDIR/host.log" 0 0 -Dsyxmp.autoload=1 -Dsyxmp.autohost=1 -Dsyxmp.autounpause=1 "$@" >/dev/null 2>&1 &
+"$HERE/kill-games.sh"; sleep 2; rm -f "$LOGDIR/host.log" "$LOGDIR/joiner.log"
+# Data dirs: host = the real one, joiner = under .mp-test-home (see run-instance.sh).
+case "$(uname -s)" in
+  MINGW*|MSYS*|CYGWIN*) # Windows: the host is isolated too (the real profile may have other mods enabled)
+    export SYX_HOST_DATA_HOME="${SYX_HOST_DATA_HOME:-$PROJ/.mp-test-home-host}"
+    HOSTDATA="$SYX_HOST_DATA_HOME/songsofsyx"; JOINDATA="$PROJ/.mp-test-home/songsofsyx"; SETSID="" ;;
+  *) HOSTDATA="$HOME/.local/share/songsofsyx"; JOINDATA="$PROJ/.mp-test-home/.local/share/songsofsyx"; SETSID="setsid" ;;
+esac
+rm -f "$HOSTDATA/logs/syxmp-rnd.txt" "$JOINDATA/logs/syxmp-rnd.txt"
+SYX_DATA_HOME="${SYX_HOST_DATA_HOME:-}" nohup $SETSID "$HERE/run-instance.sh" "$LOGDIR/host.log" 0 0 -Dsyxmp.autoload=1 -Dsyxmp.autohost=1 -Dsyxmp.autounpause=1 "$@" >/dev/null 2>&1 &
 # JOINER_MODE=menu joins straight from the main menu (tests the menu join flow);
 # default loads its own save first and joins from in-game.
 if [ "${JOINER_MODE:-game}" = "menu" ]; then
@@ -16,5 +23,5 @@ if [ "${JOINER_MODE:-game}" = "menu" ]; then
 else
   JOINER_ARGS="-Dsyxmp.autoload=1 -Dsyxmp.autojoin=127.0.0.1:30599"; JOINER_DELAY=40
 fi
-nohup setsid "$HERE/run-instance.sh" "$LOGDIR/joiner.log" 1920 $JOINER_DELAY -Duser.home="$PROJ/.mp-test-home" $JOINER_ARGS "$@" >/dev/null 2>&1 &
+SYX_DATA_HOME="$PROJ/.mp-test-home" nohup $SETSID "$HERE/run-instance.sh" "$LOGDIR/joiner.log" 1920 $JOINER_DELAY $JOINER_ARGS "$@" >/dev/null 2>&1 &
 echo "launched; logs in $LOGDIR"

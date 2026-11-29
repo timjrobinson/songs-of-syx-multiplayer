@@ -7,7 +7,10 @@ desync detection. "Syncs and communicates in all the same ways, just syncs
 Songs of Syx data."
 
 **Deep reference docs (read these before touching the sync engine):**
-- `docs/HANDOFF5.md` — **START HERE**: session 5 (first two-PC play-test:
+- `docs/HANDOFF6.md` — **START HERE**: session 6 (Stonefletcher fork: Windows
+  and two-PC harness, first-run join desync, battle-order leak, state checks,
+  MP autosave, room-planning lock)
+- `docs/HANDOFF5.md` — session 5 (first two-PC play-test:
   furniture, placer, deal-message fixes) and what is still open
 - `docs/HANDOFF4.md` — session 4 (battle orders, world battle prompts, raid
   demand fix)

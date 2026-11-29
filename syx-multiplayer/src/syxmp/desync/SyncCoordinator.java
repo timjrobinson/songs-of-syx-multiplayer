@@ -53,6 +53,27 @@ public final class SyncCoordinator {
         }
     }
 
+    /** Called by dev.SaveDiff when a hash command executed (same tick on every client). */
+    public static void recordStateHashes(java.util.List<syxmp.dev.SaveDiff.Entry> entries) {
+        if (current == null)
+            return;
+        current.stateKeys = new java.util.ArrayList<>();
+        current.stateHashes = new java.util.ArrayList<>();
+        // While a room plan is in progress its issuer's copy carries UI-only tile flags (item hover /
+        // preview bits in the planning instance); they vanish at construct or cancel. Not comparable.
+        boolean planning = syxmp.sync.PlacerLock.planNonEmpty();
+        for (syxmp.dev.SaveDiff.Entry e : entries) {
+            if (planning && (e.key().equals("SETT") || e.key().equals("SETT/TMAP")
+                    || e.key().equals("TMAP/settlement.room.main.ROOMS")))
+                continue;
+            current.stateKeys.add(e.key());
+            current.stateHashes.add(e.hash() * 31 + e.length());
+        }
+    }
+
+    /** Number of state-hash comparisons made against the host this session, and how many differed. */
+    public static int stateChecks, stateMismatches;
+
     public static void recordCommand(int fingerprint) {
         if (current != null)
             current.commandStates.add(fingerprint);
@@ -96,11 +117,73 @@ public final class SyncCoordinator {
                     onDesync(l.startTimer, diff);
                     return;
                 }
+                if (l.stateKeys != null && r.stateKeys != null) {
+                    // Not (yet) a resync trigger: the RNG fingerprints can agree while saved state
+                    // differs. Name the sections so the cause can be found.
+                    String sd = l.stateDiff(r);
+                    stateChecks++;
+                    if (sd != null) {
+                        stateMismatches++;
+                        MpLog.err("STATE MISMATCH vs host in window " + l.startTimer + ": " + sd);
+                        String act = actOnStateMismatch(sd);
+                        if (act != null) {
+                            onDesync(l.startTimer, "state mismatch in " + act);
+                            return;
+                        }
+                    } else {
+                        MpLog.info("state check ok in window " + l.startTimer);
+                        mismatchedBeforeResync.clear();
+                    }
+                }
                 matched.add(r);
                 break;
             }
         }
         remote.removeAll(matched);
+    }
+
+    /** Sections that still differed right after a resync for them: reported, no longer acted on. */
+    private static final java.util.Set<String> tolerated = new java.util.HashSet<>();
+    private static final java.util.Set<String> mismatchedBeforeResync = new java.util.HashSet<>();
+    private static long toleratedSeed;
+
+    /**
+     * Decide whether a state mismatch should resync this client. A resync replaces our state with
+     * the host's, so a section that differs AGAIN at the first check after one is not simulation
+     * drift (it is per-player or load-dependent data): tolerate it for the rest of the session
+     * instead of resyncing every few minutes.
+     * @return the sections to resync for, or null to only report.
+     */
+    private static String actOnStateMismatch(String sections) {
+        // Tolerance is per host session (a resync makes a new MultiplayerSession but keeps the seed).
+        long seed = Multiplayer.session == null ? 0 : Multiplayer.session.rngSeed;
+        if (seed != toleratedSeed) {
+            toleratedSeed = seed;
+            tolerated.clear();
+            mismatchedBeforeResync.clear();
+        }
+        java.util.List<String> all = new java.util.ArrayList<>(java.util.Arrays.asList(sections.split(" ")));
+        // SETT and SETT/TMAP are aggregates of the SETT/* and TMAP/* sections: act on the leaves.
+        boolean leaf = false;
+        for (String k : all)
+            if (k.startsWith("SETT/") && !k.equals("SETT/TMAP") || k.startsWith("TMAP/"))
+                leaf = true;
+        if (leaf) {
+            all.remove("SETT");
+            all.remove("SETT/TMAP");
+        }
+        for (String k : all)
+            if (mismatchedBeforeResync.contains(k) && tolerated.add(k))
+                MpLog.err("state section " + k + " differs again right after a resync: ignoring it for this session");
+        mismatchedBeforeResync.clear();
+        // The message log stores per-player UI state (which messages this player has been shown),
+        // which flips on each client's own wall clock: report it, never resync for it.
+        all.remove("MESSAGES");
+        all.removeAll(tolerated);
+        if (all.isEmpty() || Multiplayer.session == null || Multiplayer.session.isHost)
+            return null;
+        mismatchedBeforeResync.addAll(all);
+        return String.join(" ", all);
     }
 
     private static void onDesync(int atTimer, String what) {
@@ -121,8 +204,21 @@ public final class SyncCoordinator {
             // no game
         }
         if (!Multiplayer.session.isHost && !"1".equals(System.getProperty("syxmp.noresync"))) {
-            // Rejoin on a later frame, outside the tick that detected it.
-            syxmp.client.MainThread.enqueue(() -> syxmp.client.ClientConnect.resync("desync at " + atTimer));
+            // Rejoin a second later, outside the tick that detected it and after the CLIENT_DESYNCED
+            // packet has left (closing the Steam connection at once dropped it: the host never logged it).
+            resyncAt = System.currentTimeMillis() + 1000;
+            resyncReason = "desync at " + atTimer;
+        }
+    }
+
+    private static long resyncAt;
+    private static String resyncReason;
+
+    /** Once per frame from TickController. */
+    public static void frame() {
+        if (resyncAt != 0 && System.currentTimeMillis() >= resyncAt) {
+            resyncAt = 0;
+            syxmp.client.ClientConnect.resync(resyncReason);
         }
     }
 }

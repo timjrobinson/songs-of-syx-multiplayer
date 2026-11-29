@@ -1,11 +1,12 @@
-Syx Multiplayer — co-op multiplayer for Songs of Syx (V71)
-============================================================
+Syx Multiplayer (Stonefletcher) — co-op multiplayer for Songs of Syx (V71)
+==========================================================================
+A continuation of Tim Robinson's Syx Multiplayer (MIT) by Stonefletcher Productions.
 
 Every player needs: the same game version (V71.44), this exact mod version,
 and the mod ENABLED in the launcher's Mods tab.
 
 Full guide, troubleshooting and issue reporting:
-  https://github.com/timjrobinson/songs-of-syx-multiplayer
+  https://github.com/Stonefletcher-Productions-LLC/stonefletcher-songs-of-syx-multiplayer
 
 INSTALL (every PC)
   1. Unzip so that you get this folder layout inside the game's mods folder:
@@ -56,8 +57,15 @@ IN GAME
 
 WHAT TO EXPECT
   - One shared settlement, everybody controls everything. Speed/pause is
-    shared. Autosave is off while in multiplayer: save through the menu;
-    the host's save is the authoritative one.
+    shared. The host's save is the authoritative one.
+  - Autosave: vanilla autosave is off in multiplayer; instead the HOST writes
+    "MP-AutoSave" every 10 minutes (3 kept). Saving through the menu works
+    as usual. Host any of these saves again to continue the campaign.
+  - Room planning: the game has ONE room planner. While another player is
+    laying out a room, you cannot open a room blueprint (a chat line says
+    who); it frees up when they build or cancel, or after 2 idle minutes.
+  - Every 5 minutes all PCs compare their full game state (a short hitch).
+    If one has drifted it resyncs on its own; you see a chat line.
   - Nearly every action the UI offers is synced: map tools, rooms and all
     room settings, work priorities, laws, decrees, policies, research,
     events, diplomacy and tribute, divisions and world armies, recruiting,
@@ -67,13 +75,15 @@ WHAT TO EXPECT
   - Still local by design: developer/debug buttons and profile colour masks.
   - A desync (the mod detects it; the drifted client rejoins automatically,
     10-20 s) means a bug. Please report it with the logs (below).
-  - Steam friends list / "Join Game" exists but is off by default
-    (steam=1 in <data>/settings/SyxMultiplayer.txt) and untested.
+  - Started through Steam, hosting opens a friends-only lobby: friends see
+    "Join Game" and a "friends hosting" list (Steam relay, no port
+    forwarding). Turn it off with steam=0 in
+    <data>/settings/SyxMultiplayer.txt.
 
 LOGS / REPORTING
   <data>/logs/syxmp.log on every machine. On a desync a report
   syxmp-desync-<time>.txt is written next to it. Open an issue at
-  https://github.com/timjrobinson/songs-of-syx-multiplayer/issues using the
+  https://github.com/Stonefletcher-Productions-LLC/stonefletcher-songs-of-syx-multiplayer/issues using the
   "Desync report" or "Crash / bug report" template and attach the host's and
   the joiner's files along with what you were doing. Lines "UNSYNCED (local
   only)" name an action that still needs syncing.

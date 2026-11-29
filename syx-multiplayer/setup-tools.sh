@@ -22,6 +22,13 @@ echo "ASM: $ASM_JAR"
 
 if [[ "${1:-}" == "--jdk" && ! -x "$TOOLS/jdk21/bin/javac" ]]; then
     case "$(uname -s)-$(uname -m)" in
+        MINGW*-x86_64|MSYS*-x86_64|CYGWIN*-x86_64)  # Git Bash on Windows: a zip, not a tarball
+            echo "downloading Temurin 21 (windows/x64)..."
+            curl -sSL -o "$TOOLS/jdk21.zip" "https://api.adoptium.net/v3/binary/latest/21/ga/windows/x64/jdk/hotspot/normal/eclipse"
+            rm -rf "$TOOLS/jdk21.tmp" && mkdir -p "$TOOLS/jdk21.tmp"
+            unzip -q "$TOOLS/jdk21.zip" -d "$TOOLS/jdk21.tmp" && rm "$TOOLS/jdk21.zip"
+            mv "$TOOLS"/jdk21.tmp/jdk-21* "$TOOLS/jdk21" && rm -rf "$TOOLS/jdk21.tmp"
+            echo "JDK: $TOOLS/jdk21"; exit 0 ;;
         Linux-x86_64)  os=linux; arch=x64 ;;
         Linux-aarch64) os=linux; arch=aarch64 ;;
         Darwin-x86_64) os=mac;   arch=x64 ;;
