@@ -53,6 +53,9 @@ public final class DevAuto {
     /** -Dsyxmp.autostock=1: the host allocates one more crate and one more worker on the first stockpile
      *  through the hooked setters; every client logs the stockpile's state before and after. */
     private static final String AUTOSTOCK = System.getProperty("syxmp.autostock");
+    private static final String AUTORAID = System.getProperty("syxmp.autoraid");
+    private static long nextRaidAt;
+    private static int raidsSent;
     private static int stockFrames, stockStep;
     /** -Dsyxmp.autocamera=x,y: centre this client's camera on that tile once in lockstep (host or joiner);
      *  the builder script also centres the joiner on its lodge. Real players look at different places. */
@@ -211,6 +214,23 @@ public final class DevAuto {
             }
         } else {
             nextHashAt = 0;
+        }
+
+        // -Dsyxmp.autoraid=S[,ACTION]: the host fires a game debug action (default "RAIDER appear cap",
+        // raiders at the capital) on every client every S seconds of two-player lockstep, up to 3 times.
+        if (AUTORAID != null && Multiplayer.active() && Multiplayer.session.isHost && TickController.inLockstep()
+                && TickController.speed > 0 && Multiplayer.session.players.size() >= 2 && raidsSent < 3) {
+            long now = System.currentTimeMillis();
+            String[] p = AUTORAID.split(",", 2);
+            if (nextRaidAt == 0)
+                nextRaidAt = now + (long) (Double.parseDouble(p[0]) * 1000);
+            else if (now >= nextRaidAt) {
+                nextRaidAt = now + (long) (Double.parseDouble(p[0]) * 1000);
+                raidsSent++;
+                String action = p.length > 1 ? p[1] : "RAIDER appear cap";
+                MpLog.info("[auto] raid: debug action '" + action + "' (" + raidsSent + "/3)");
+                syxmp.dev.DebugAction.send(action);
+            }
         }
 
         if (AUTOHOST == null && AUTOJOIN == null && System.getProperty("syxmp.autojoinmenu") == null)

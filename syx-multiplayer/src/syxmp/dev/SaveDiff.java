@@ -36,6 +36,8 @@ public final class SaveDiff {
     private static final boolean VERBOSE = System.getProperty("syxmp.hashlog") != null
             || System.getProperty("syxmp.hashevery") != null || System.getProperty("syxmp.autohash") != null;
 
+    private static Path scratch;
+
     public record Entry(String key, int length, long hash) {
     }
 
@@ -45,7 +47,9 @@ public final class SaveDiff {
     public static List<Entry> hashes() {
         List<Entry> res = new ArrayList<>();
         try {
-            Path dummy = Files.createTempDirectory("syxmp").resolve("hash.save");
+            if (scratch == null)
+                scratch = Files.createTempDirectory("syxmp-hash").resolve("hash.save");
+            Path dummy = scratch; // never written: FilePutter only buffers until close
             FilePutter fp = new FilePutter(dummy, 120 * SETT.TAREA);
             ByteBuffer buf = ReflectUtil.get(BUFFER, fp);
             GameSaver saver = GAME.saver();

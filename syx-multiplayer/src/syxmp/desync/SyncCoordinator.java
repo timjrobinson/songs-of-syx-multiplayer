@@ -145,6 +145,7 @@ public final class SyncCoordinator {
     /** Sections that still differed right after a resync for them: reported, no longer acted on. */
     private static final java.util.Set<String> tolerated = new java.util.HashSet<>();
     private static final java.util.Set<String> mismatchedBeforeResync = new java.util.HashSet<>();
+    private static long toleratedSeed;
 
     /**
      * Decide whether a state mismatch should resync this client. A resync replaces our state with
@@ -154,6 +155,13 @@ public final class SyncCoordinator {
      * @return the sections to resync for, or null to only report.
      */
     private static String actOnStateMismatch(String sections) {
+        // Tolerance is per host session (a resync makes a new MultiplayerSession but keeps the seed).
+        long seed = Multiplayer.session == null ? 0 : Multiplayer.session.rngSeed;
+        if (seed != toleratedSeed) {
+            toleratedSeed = seed;
+            tolerated.clear();
+            mismatchedBeforeResync.clear();
+        }
         java.util.List<String> all = new java.util.ArrayList<>(java.util.Arrays.asList(sections.split(" ")));
         // SETT and SETT/TMAP are aggregates of the SETT/* and TMAP/* sections: act on the leaves.
         boolean leaf = false;

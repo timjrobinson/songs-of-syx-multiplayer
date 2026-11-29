@@ -56,8 +56,15 @@ IN GAME
 
 WHAT TO EXPECT
   - One shared settlement, everybody controls everything. Speed/pause is
-    shared. Autosave is off while in multiplayer: save through the menu;
-    the host's save is the authoritative one.
+    shared. The host's save is the authoritative one.
+  - Autosave: vanilla autosave is off in multiplayer; instead the HOST writes
+    "MP-AutoSave" every 10 minutes (3 kept). Saving through the menu works
+    as usual. Host any of these saves again to continue the campaign.
+  - Room planning: the game has ONE room planner. While another player is
+    laying out a room, you cannot open a room blueprint (a chat line says
+    who); it frees up when they build or cancel, or after 2 idle minutes.
+  - Every 5 minutes all PCs compare their full game state (a short hitch).
+    If one has drifted it resyncs on its own; you see a chat line.
   - Nearly every action the UI offers is synced: map tools, rooms and all
     room settings, work priorities, laws, decrees, policies, research,
     events, diplomacy and tribute, divisions and world armies, recruiting,
@@ -67,8 +74,10 @@ WHAT TO EXPECT
   - Still local by design: developer/debug buttons and profile colour masks.
   - A desync (the mod detects it; the drifted client rejoins automatically,
     10-20 s) means a bug. Please report it with the logs (below).
-  - Steam friends list / "Join Game" exists but is off by default
-    (steam=1 in <data>/settings/SyxMultiplayer.txt) and untested.
+  - Started through Steam, hosting opens a friends-only lobby: friends see
+    "Join Game" and a "friends hosting" list (Steam relay, no port
+    forwarding). Turn it off with steam=0 in
+    <data>/settings/SyxMultiplayer.txt.
 
 LOGS / REPORTING
   <data>/logs/syxmp.log on every machine. On a desync a report
