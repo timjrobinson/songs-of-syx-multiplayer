@@ -107,6 +107,7 @@ public final class AutoSync {
         } finally {
             Multiplayer.dontSync = prev;
         }
+        PlacerLock.stagedLocally();
         // Indoor rooms build with the placer's wall material, which starts as each client's own
         // profile default (PLACEMENT.java:62): stage the issuer's on everyone (UtilStructure.set is
         // a synced verb; the hook skips the local call, the value is already ours).
