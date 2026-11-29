@@ -168,6 +168,9 @@ public final class SyncCoordinator {
             if (mismatchedBeforeResync.contains(k) && tolerated.add(k))
                 MpLog.err("state section " + k + " differs again right after a resync: ignoring it for this session");
         mismatchedBeforeResync.clear();
+        // The message log stores per-player UI state (which messages this player has been shown),
+        // which flips on each client's own wall clock: report it, never resync for it.
+        all.remove("MESSAGES");
         all.removeAll(tolerated);
         if (all.isEmpty() || Multiplayer.session == null || Multiplayer.session.isHost)
             return null;

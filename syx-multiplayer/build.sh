@@ -124,7 +124,11 @@ install_to() {
     mkdir -p "$dest/$GAME_MAJOR_VERSION/script"
     cp "$OUT/_Info.txt" "$dest/_Info.txt"
     cp "$JAR" "$dest/$GAME_MAJOR_VERSION/script/.$MOD_NAME.jar.tmp"
-    mv -f "$dest/$GAME_MAJOR_VERSION/script/.$MOD_NAME.jar.tmp" "$dest/$GAME_MAJOR_VERSION/script/$MOD_NAME.jar"
+    # (Windows: a running game locks the jar and the rename fails; stop the game first.)
+    if ! mv -f "$dest/$GAME_MAJOR_VERSION/script/.$MOD_NAME.jar.tmp" "$dest/$GAME_MAJOR_VERSION/script/$MOD_NAME.jar"; then
+        echo "error: could not install into $dest (is a game running? stop it first: e2e/kill-games.sh)" >&2
+        exit 1
+    fi
     echo "installed to $dest"
 }
 if [[ -z "${SYX_MODS_DIR:-}" ]]; then
