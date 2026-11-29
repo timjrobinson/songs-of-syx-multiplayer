@@ -113,7 +113,7 @@ public final class ClientConnect {
         syxmp.ui.MpStatus.set("resyncing...");
         MpLog.info("resync: rejoining after " + why);
         if (lobby != 0)
-            syxmp.steam.SteamMp.joinLobby(lobby, user);
+            syxmp.steam.SteamMp.joinLobby(lobby, user, pw);
         else if (addr != null)
             connect(addr, port, user, pw);
     }

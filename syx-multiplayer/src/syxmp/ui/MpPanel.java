@@ -224,6 +224,16 @@ public final class MpPanel extends InterGui {
         if (session.isHost && Multiplayer.localServer != null)
             tmp.add(" on port ").add(Multiplayer.localServer.settings.port);
         tmp.add("   tick ").add(TickController.timer).add("   speed ").add(TickController.speed);
+        if (session.isHost) {
+            // Where friends can reach this game (the question every new host asks).
+            UI.FONT().M.render(r, tmp, x, y);
+            y += UI.FONT().M.height() + 4;
+            tmp.clear().add("steam lobby: ").add(syxmp.steam.SteamMp.lobbyOpen() ? "open (friends: multiplayer > friends hosting)"
+                    : "not open (start the game through Steam)");
+            UI.FONT().M.render(r, tmp, x, y);
+            y += UI.FONT().M.height() + 4;
+            tmp.clear().add("address: ").add(HostAddresses.text()).add("  (internet: your public IP, port forwarded)");
+        }
         if (TickController.desynced)
             tmp.add("   DESYNCED");
         else if (TickController.simulatingTarget >= 0)

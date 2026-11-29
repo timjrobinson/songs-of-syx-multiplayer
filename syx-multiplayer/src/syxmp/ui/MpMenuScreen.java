@@ -312,7 +312,7 @@ public final class MpMenuScreen {
                 @Override
                 protected void clickA() {
                     saveInputs();
-                    SteamMp.joinLobby(fl.lobbyId, username());
+                    SteamMp.joinLobby(fl.lobbyId, username(), password());
                 }
             };
             friendsRow(b);
