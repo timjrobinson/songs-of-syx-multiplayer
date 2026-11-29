@@ -248,6 +248,15 @@ public final class TickController {
         } else if (PAUSED_STEP) {
             runPausedStep();
         }
+        // Lazily cached army values are computed here, by the simulation, before any UI can.
+        if (currentGame != null) {
+            Multiplayer.ticking = true;
+            try {
+                StateSettle.armies();
+            } finally {
+                Multiplayer.ticking = false;
+            }
+        }
         if (!NO_MIRROR)
             mirrorVanillaSpeed();
         timer++;

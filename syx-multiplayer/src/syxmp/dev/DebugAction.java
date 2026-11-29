@@ -31,12 +31,17 @@ public final class DebugAction {
     /** Execute (inside the command, every client). */
     public static void run(String name) {
         try {
-            Field hashF = ReflectUtil.field(view.interrupter.IDebugPanel.class, "hash");
-            @SuppressWarnings("unchecked")
-            Map<CharSequence, CLICKABLE> hash = (Map<CharSequence, CLICKABLE>) hashF.get(null);
-            CLICKABLE c = hash.get(name.toLowerCase());
+            // The static registration map is cleared when the previous game is disposed (after a
+            // join-point reload it is empty); the panel instance keeps its own copy.
+            CLICKABLE c = null;
+            Object panel = view.main.VIEW.inters().debugpanel;
+            Object type = ReflectUtil.field(view.interrupter.IDebugPanelAbs.class, "current").get(panel);
+            Map<?, ?> items = (Map<?, ?>) ReflectUtil.field(type.getClass(), "items").get(type);
+            for (Map.Entry<?, ?> e : items.entrySet())
+                if (String.valueOf(e.getKey()).equalsIgnoreCase(name))
+                    c = (CLICKABLE) e.getValue();
             if (c == null) {
-                MpLog.err("debug action not found: " + name);
+                MpLog.err("debug action not found: " + name + " (" + items.size() + " known)");
                 return;
             }
             Field af = ReflectUtil.field(CLICKABLE.ClickableAbs.class, "clickAction");

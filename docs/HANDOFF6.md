@@ -86,3 +86,29 @@ with every state check matching.
   full in-memory save on every PC, about 0.7 s on Elote).
 - The launcher's first-start agent install on a normal Steam install was not
   exercised by the harness (it bypasses the launcher).
+
+## Addendum: first human sessions and the 0.5.0 desync work (2026-11-28/29)
+
+Human play desynced every 2-3 minutes at 25x. Reproduced locally in two minutes by loading the
+host's own save in the pair harness (host test home) with the joiner's camera elsewhere
+(`JOINER_EXTRA="-Dsyxmp.autocamera=150,450"`).
+
+How it was found, in order (each step is a reusable tool):
+1. State check every few seconds: the first mismatching section (`SETT/ENTETIES`, then `ROOMS`).
+2. `-Dsyxmp.entdump=1`: one citizen's whole-save hash differs, AI and stats equal -> `ESpeed.dir`.
+3. `-Dsyxmp.hashdump=TMAP/settlement.room.main.ROOMS`: two bytes in `fData.spriteData` at the house
+   next to that citizen; `-Dsyxmp.tileprobe` + the house probe: tiles of `Sprites$6/$8/$9` differ.
+4. RNG trace of the house-creation sub-step: identical, and NO draw from `getData`, although the
+   source draws `RND.rInt(4)` there -> the draw had been redirected (`VisualRnd`, `*Sprite*`).
+
+Then the click-monkey with only one side clicking (`e2e/monkey-bisect.sh`) found the second
+class with no command involved: UI reads refreshing lazy caches (`RecipeRatesPlayer.calc`,
+`DataRaces.init`, `tmp.Data.cache`). See `agent/TickGuardVisitor`, `client/Determinism.tickGuard`
+and `client/StateSettle`.
+
+Rules learned:
+- A matching RNG fingerprint only proves the same NUMBER of draws; a draw moved to another stream
+  is invisible to it. The state check is what catches it.
+- Any `if (key == GAME.updateI())` / `TIME.days().bitsSinceStart()` guard reachable from a getter
+  is a UI-to-simulation leak unless the UI is kept from refreshing it.
+- Lazily computed saved flags make identical games hash differently: settle them before hashing.

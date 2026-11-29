@@ -76,9 +76,44 @@ campaign test in [docs/CAMPAIGN-TEST.md](CAMPAIGN-TEST.md) is for.
   dropped instead of fatal. The state check and the MP autosave kept restarting their timers on
   every rejoin (one check and no autosave in a 15-minute session); fixed. The game window no
   longer auto-minimises when another application is clicked (borderless/fullscreen).
-- **Under investigation:** desyncs every few minutes at 25x speed in a human session; reproduced
-  on the host's city, narrowed to one citizen's facing direction next to a house that just
-  finished construction.
+- **0.5.0**: the fast-play desync from the first human sessions, and the class of bug behind it.
+  - *Per-PC randomness in saved state.* The mod moves "cosmetic" random draws to a per-client
+    stream by class-name wildcard (`*Sprite*`, `*Animation*`...). That also caught
+    `RoomSprite.getData` (the furniture layout stored per tile when a room is built, read by the
+    simulation for the direction a citizen faces) and `AISTATES.AnimationArrays.get` (which
+    speak/dance animation a citizen runs, i.e. their AI state and its duration). Every finished
+    house was furnished differently on each PC. Found on the host's own city: RNG and entity
+    traces identical, one citizen's facing and one house's tile data differing.
+    `test/VisualRndAudit` lists every method the "cosmetic" assumption covers.
+  - *UI reads refreshing simulation caches.* About 40 tick-keyed and 15 calendar-keyed lazy
+    caches (recipe rates, guard power, per-race stat history, daily service roll-over...) were
+    refreshed by whichever read came first, a UI panel included; many are incremental. A bytecode
+    transform (`TickGuardVisitor`) rewrites the comparison so the UI never refreshes a cache the
+    simulation owns. `test/TickGuardAudit` lists them.
+  - *Lazily computed saved flags* (temporary boosts) are settled before the state is hashed.
+  - *Commands during a join.* A command issued while a player was loading the world was never
+    delivered to that player.
+  - *Join points* no longer compare a whole-save hash (it contains per-player sections, so a
+    third player joining was a false desync).
+  - *Lazily computed army values.* Army supply needs and army/faction power carry a saved
+    "computed" bit and are filled by the first reader, a world-map tooltip included; faction
+    power also bakes in morale as of that moment. The simulation now computes them itself every
+    Timer unit (`StateSettle.armies`), before any UI can.
+  - *The simulation asking what the player is looking at.* The advisor only ticked while the
+    city view was open, the serial killer waited while "the player" watched the victim zoomed
+    in, and the earthquake camera shake drew from the shared RNG only with the city view open.
+    All three ignore the local view in multiplayer.
+  - *UI actions that were never commands.* `test/UiWriteAudit` lists every state-writing
+    simulation method called straight from UI code that is not a synced command; it found the
+    tourist permit toggle (first seen as a `TOURISTS` mismatch), depot prepare/unreserve, race
+    list reordering, family-tree removal, hotspot reordering.
+  - *Prompts opened by the simulation* (take routed invaders prisoner?) ran their answer on the
+    clicking PC only; the answer is now a command (`PromptSync`).
+  - *Per-player flags in shared sections*: the event engine saves its message object including
+    the "opened" flag; masked when comparing.
+  - **Dynamic speed limit**: every PC reports how long a simulation step takes it; the host
+    limits the game speed to what the slowest PC sustains, for everyone at the same tick (shown
+    in the HUD). Protocol 16.
 
 ## How the testing works
 
@@ -86,6 +121,13 @@ campaign test in [docs/CAMPAIGN-TEST.md](CAMPAIGN-TEST.md) is for.
 - Two instances on one PC and two real PCs over a LAN, driven by dev flags:
   scripted host and joiner actions, periodic full-state checks, RNG traces on
   desync (see [development.md](development.md)).
+- **Bisecting monkey** (`e2e/monkey-bisect.sh`): one instance clicks at random, the other is an
+  idle reference, with a state check every 5 seconds; the first mismatch names the state section
+  and the clicks before it. `-Dsyxmp.hashdump=SECTION` then gives the bytes to diff.
+- **Audits** (run after a game update): `test/VisualRndAudit`, `test/TickGuardAudit`,
+  `test/UiWriteAudit` (static bytecode scans of the game jar).
+- **UI purity test** (`-Dsyxmp.purity`): one instance holds the simulation still, does one UI
+  action, and checks that no saved state changed.
 - **User-like runs**: a UI robot feeds clicks and typing into the game's real
   input queue. It joins by clicking through the menu (`-Dsyxmp.uijoin`) and
   clicks randomly in game on every PC (`-Dsyxmp.monkey`); the state checks then

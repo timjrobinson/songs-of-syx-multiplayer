@@ -57,9 +57,13 @@ public final class TickGuards {
         return new ArrayList<>(names);
     }
 
+    /** Stand-in for the frame counter in simulation context (never repeats; reset with the guards). */
+    public static int simRenderI = Integer.MIN_VALUE;
+
     /** Every (re)load: forget which caches the simulation has read (same moment on every client). */
     public static void reset() {
         Arrays.fill(simRead, false);
+        simRenderI = Integer.MIN_VALUE;
     }
 
     /** Diagnostics (-Dsyxmp.guardlog=1): one line per cache that was used. */

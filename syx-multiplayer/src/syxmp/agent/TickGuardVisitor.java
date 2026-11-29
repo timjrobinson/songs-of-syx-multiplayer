@@ -136,6 +136,17 @@ final class TickGuardVisitor extends MethodVisitor {
 
     @Override
     public void visitMethodInsn(int opcode, String owner, String name, String desc, boolean itf) {
+        // VIEW.RI() is the local frame counter: a cache keyed on it inside the simulation packages
+        // (Emissaries.penaltyMul, RDLevelsTmp, Deal) holds whatever the last rendered frame computed.
+        // In simulation context it becomes a counter that never repeats, so the simulation always
+        // recomputes; the UI keeps the real frame counter.
+        if (opcode == Opcodes.INVOKESTATIC && owner.equals("view/main/VIEW") && name.equals("RI") && desc.equals("()I")) {
+            flush();
+            prevIntLoad = false;
+            super.visitMethodInsn(Opcodes.INVOKESTATIC, DET, "renderI", "()I", false);
+            onChange.run();
+            return;
+        }
         if (opcode == Opcodes.INVOKESTATIC && owner.equals(GAME) && name.equals("updateI") && desc.equals("()I")) {
             flush();
             pendingField = lastField;

@@ -107,6 +107,37 @@ public final class Determinism {
         return now;
     }
 
+    /** Replaces RDLevelsTmp.level(building, region): the simulation never sees a UI preview. */
+    public static int previewLevel(world.region.building.RDLevelsTmp tmp, world.region.building.RDBuilding bu,
+            world.map.regions.Region reg) {
+        if (Multiplayer.active() && (Multiplayer.ticking || Multiplayer.executingCmds))
+            return bu.level.get(reg);
+        return tmp.level(bu, reg);
+    }
+
+    /** Replaces VIEW.s().isActive() where the simulation asked it: which view a player has open is not game state. */
+    public static boolean settViewActive(view.sett.SettView v) {
+        if (Multiplayer.active() && (Multiplayer.ticking || Multiplayer.executingCmds))
+            return true;
+        return v.isActive();
+    }
+
+    /** Replaces GameWindow.zoomout() where the simulation asked it: the camera is not game state (fully zoomed out). */
+    public static int simZoomout(view.subview.GameWindow w) {
+        if (Multiplayer.active() && (Multiplayer.ticking || Multiplayer.executingCmds))
+            return 100;
+        return w.zoomout();
+    }
+
+    /** Stands in for VIEW.RI() inside the simulation packages (see TickGuardVisitor). */
+    public static int renderI() {
+        if (Multiplayer.active() && !Multiplayer.reloading && TickController.inLockstep()
+                && (Multiplayer.ticking || Multiplayer.executingCmds)
+                && (Multiplayer.gameThread == null || Thread.currentThread() == Multiplayer.gameThread))
+            return ++syxmp.agent.TickGuards.simRenderI & 0xBFFFFFFF | 0x80000000;
+        return view.main.VIEW.RI();
+    }
+
     private static final boolean GUARD_LOG = "1".equals(System.getProperty("syxmp.guardlog"));
     private static long guardLogAt;
 
