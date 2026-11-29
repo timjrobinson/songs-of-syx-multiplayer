@@ -247,10 +247,23 @@ public final class ToolSync {
                 // The tool keeps calling place() while the button is held and the issuer's own call was
                 // cancelled, so the same origin arrives again before the item exists locally; placing
                 // twice throws (MapDataF.java:175). The same check on every client keeps it deterministic.
-                if (c == 0 && d == 0 && ((PlacableFixed) placable).placableWhole(a, b) != null) {
-                    MpLog.debug("skipped fixed placement at " + a + "," + b + ": "
-                            + ((PlacableFixed) placable).placableWhole(a, b));
-                    return;
+                // Vanilla's tool checks the whole item (placableWhole + every footprint tile) and then places
+                // it at once, so the next item of a dragged line sees this one. Here every place() is a
+                // deferred command and the issuer checked the whole line against the map BEFORE any of it
+                // existed: overlapping items passed and the later one threw inside TmpArea/RoomsMap.set
+                // (two-PC human test; partial state, client crash). Re-run vanilla's check when the item's
+                // first tile executes, and drop the rest of an item whose first tile was refused.
+                PlacableFixed pf = (PlacableFixed) placable;
+                if (c == 0 && d == 0) {
+                    CharSequence why = fixedRefusal(pf, a, b);
+                    skippedOriginX = why == null ? Integer.MIN_VALUE : a;
+                    skippedOriginY = b;
+                    if (why != null) {
+                        MpLog.debug("skipped fixed placement at " + a + "," + b + ": " + why);
+                        return;
+                    }
+                } else if (a - c == skippedOriginX && b - d == skippedOriginY) {
+                    return; // rest of a refused item
                 }
             }
             switch (kind) {
@@ -268,6 +281,23 @@ public final class ToolSync {
     }
 
     // ---- helpers ---------------------------------------------------------------
+
+    /** Origin of the last fixed item refused at execution (its other tiles are dropped too). */
+    private static int skippedOriginX = Integer.MIN_VALUE, skippedOriginY;
+
+    /** Vanilla PlacableFixedTool's pre-placement check for the item whose origin is (x1, y1). */
+    private static CharSequence fixedRefusal(PlacableFixed p, int x1, int y1) {
+        CharSequence why = p.placableWhole(x1, y1);
+        if (why != null)
+            return why;
+        for (int dy = 0; dy < p.height(); dy++)
+            for (int dx = 0; dx < p.width(); dx++) {
+                why = p.placable(x1 + dx, y1 + dy, dx, dy);
+                if (why != null)
+                    return why;
+            }
+        return null;
+    }
 
     private static int typeIndex(PLACER_TYPE type) {
         for (int i = 0; i < PLACER_TYPE.all.size(); i++)
