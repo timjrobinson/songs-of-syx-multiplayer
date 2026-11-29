@@ -122,7 +122,11 @@ public final class SyncCoordinator {
                     // differs. Name the sections so the cause can be found.
                     String sd = l.stateDiff(r);
                     stateChecks++;
-                    if (sd != null) {
+                    if (sd != null && sd.trim().equals("MESSAGES")) {
+                        // Each player's own message inbox (read, dismissed): differs by design and
+                        // never resyncs. Not an error; logged so the check is still visible.
+                        MpLog.info("state check ok in window " + l.startTimer + " (per-player messages differ, expected)");
+                    } else if (sd != null) {
                         stateMismatches++;
                         MpLog.err("STATE MISMATCH vs host in window " + l.startTimer + ": " + sd);
                         String act = actOnStateMismatch(sd);

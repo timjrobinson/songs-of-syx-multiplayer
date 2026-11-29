@@ -75,7 +75,7 @@ until that line is gone.
 | --- | --- | --- |
 | Host and join | Host any save from the menu or in game; friends join through Steam or an address; late joiners download the world | The host's PC must stay in the session; no dedicated server |
 | Shared city | Everyone can build, plan rooms, set work, laws, rations, research and trade | One room can be planned at a time (the second player waits, with a chat note) |
-| World and war | Diplomacy, armies, raids, world battles and tactical battles are synced | Battles and raids have not been run on two PCs yet |
+| World and war | Diplomacy, armies, raids, world battles and tactical battles are synced | City invasions and world raids pass on two PCs with scripted triggers; battles fought by two humans are not tested yet |
 | Seeing each other | Cursors and chat; each player has their own camera, panels and world-map view | You see results, not the other player's screen |
 | Staying in sync | Every PC checks its whole state against the host every 5 minutes; a drifted PC rejoins on its own in about a minute | A hitch of about a second at each check; long sessions are still being tested |
 | Game speed | Shared speed and pause, up to the game's fastest speed | Capped automatically at what the slowest PC can simulate (shown in the status line) |

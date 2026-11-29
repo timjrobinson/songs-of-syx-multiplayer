@@ -79,9 +79,14 @@ public final class MpPanel extends InterGui {
 
             @Override
             protected void clickA() {
-                ClientConnect.disconnect(Multiplayer.session != null && Multiplayer.session.isHost
-                        ? "host stopped hosting" : "left");
+                // One stray click used to end the session for the host, or drop a player: confirm first.
+                boolean host = Multiplayer.session != null && Multiplayer.session.isHost;
                 hide();
+                view.main.VIEW.inters().yesNo.activate(host
+                        ? "Stop hosting? Every player is disconnected. Save first if you want to keep this session's progress."
+                        : "Leave the multiplayer session?",
+                        () -> ClientConnect.disconnect(host ? "host stopped hosting" : "left"),
+                        snake2d.util.misc.ACTION.NOP, true);
             }
         };
         CLICKABLE pause = new GButt.ButtPanel("pause / resume") {

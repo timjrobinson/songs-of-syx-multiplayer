@@ -37,8 +37,11 @@ the test runs behind it: [status-engineering.md](status-engineering.md).
   about a minute. Occasional resyncs are expected in this beta; please report them.
 - **Short hitches.** About a second every 5 minutes (the full-state check) and on
   the host every 10 minutes (MP-AutoSave).
-- **Not yet verified on two PCs:** raids, tactical battles, multi-hour sessions,
-  large late-game cities.
+- **Not yet verified on two PCs:** tactical battles fought by two players, multi-hour
+  sessions, large late-game cities. City invasions and world raids pass with scripted
+  triggers.
+- **Leaving asks first.** "Leave session" (and "stop hosting" for the host) in the
+  multiplayer panel asks for confirmation; stopping hosting disconnects everyone.
 
 ## Saves
 

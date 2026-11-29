@@ -162,6 +162,8 @@ public final class MultiplayerServer {
     private static final double SIM_BUDGET_MS = Double.parseDouble(System.getProperty("syxmp.simbudget", "9"));
     private static final boolean SPEED_CAP_ON = !"0".equals(System.getProperty("syxmp.speedcap"));
     private long nextCapCheckMs;
+    private final double[] recentWorst = new double[3];
+    private int recentN;
     private double capSent = -1;
     private double worstSmoothed;
 
@@ -180,6 +182,13 @@ public final class MultiplayerServer {
             worst = Math.max(worst, p.subStepMs);
         if (worst <= 0)
             return; // nothing measured yet
+        // Sustained, not momentary: a single slow sample (garbage collection, an autosave, a state
+        // hash, alt-tab) must not pull everyone's speed down. Use the best of the last three checks
+        // (6 s): the limit comes down only when the slowest PC was slow in all of them, and goes up
+        // as soon as it is fast again.
+        recentWorst[recentN++ % recentWorst.length] = worst;
+        for (int i = 0; i < Math.min(recentN, recentWorst.length); i++)
+            worst = Math.min(worst, recentWorst[i]);
         // Smooth it: lower the limit quickly when a PC struggles, raise it slowly.
         worstSmoothed = worstSmoothed == 0 ? worst : worst > worstSmoothed ? worstSmoothed * 0.5 + worst * 0.5
                 : worstSmoothed * 0.85 + worst * 0.15;

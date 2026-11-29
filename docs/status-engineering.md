@@ -134,6 +134,17 @@ campaign test in [docs/CAMPAIGN-TEST.md](CAMPAIGN-TEST.md) is for.
   - The profile titles' "new" badge (cleared by hovering) is masked when comparing state.
   - Checked and clean: UI purity test, 500 single UI actions on three seeds, no saved-state change.
 
+- **0.5.2**: pre-play pass.
+  - *Leaving a session took one click* (in-game multiplayer panel, "leave session"): the
+    two-PC click test dropped the joiner this way. Leaving and stopping hosting now ask first.
+  - *Speed limit* no longer drops on a single slow moment: it comes down only when the slowest
+    PC was slow for three checks in a row (6 s), and goes up at once.
+  - A difference only in the per-player MESSAGES section is logged as an expected, passing check.
+  - Verified: city invasions (small and medium, through combat and the end-of-invasion prompt)
+    and world raids on two instances, 85/85 and 73/73 state checks; 15 minutes on two real PCs
+    at mixed speeds up to 250x with both PCs clicking and an invasion, 61/61 checks with every
+    game section equal.
+
 ## How the testing works
 
 - Headless suite (`syx-multiplayer/test.sh`).
