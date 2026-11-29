@@ -101,6 +101,8 @@ public final class PatchTable {
     public static final int HOOK_HOME_RESCOUNT = 50;
     /** snake2d.Mouse.update: skipped while the dev UI robot drives the pointer (dev.UiRobot). */
     public static final int HOOK_MOUSE_UPDATE = 51;
+    /** Dev (-Dsyxmp.simwatch=1): sim-state writers called outside the simulation (dev.SimWatch). */
+    public static final int HOOK_SIM_WATCH = 52;
     public static final int HOOK_IMMIGRATION_ADMIT = 100;
 
     public record CallRedirect(
@@ -148,6 +150,12 @@ public final class PatchTable {
                 "view/main/VIEW", "update",
                 "game/GAME", "update", "(DD)V",
                 "syxmp/client/TickController", "gameUpdate"));
+
+        // Borderless/fullscreen window: never auto-minimise on focus loss (WindowFix).
+        t.redirects.add(new CallRedirect(
+                "snake2d/GraphicContext", null,
+                "snake2d/SETTINGS", "autoIconify", "()Z",
+                "syxmp/client/WindowFix", "autoIconify"));
 
         // Determinism catalogue ------------------------------------------
         // Lazily refreshed class-level boosters recompute on every call in MP
@@ -472,6 +480,14 @@ public final class PatchTable {
         // PC only; the next use() then re-lit them there (Light.make draws RND): a two-PC desync ~25 min
         // into a session. In MP the refresh runs only inside the simulation or a synced command.
         t.hooks.add(new EntryHook("settlement/room/home/house/HomeInstance", "resCount", "()V", HOOK_HOME_RESCOUNT));
+        if ("1".equals(System.getProperty("syxmp.simwatch"))) {
+            for (String[] m : new String[][] {
+                    {"settlement/entity/ESpeed$Imp", "setDirCurrent", "(Lsnake2d/util/datatypes/DIR;)Lsettlement/entity/ESpeed$Imp;"},
+                    {"settlement/entity/ESpeed$Imp", "turn2", "(DD)Lsettlement/entity/ESpeed$Imp;"},
+                    {"settlement/entity/ESpeed$Imp", "setPrevDir", "()V"},
+                    {"settlement/entity/ESpeed$Imp", "setRaw", "(DD)V"}})
+                t.hooks.add(new EntryHook(m[0], m[1], m[2], HOOK_SIM_WATCH));
+        }
         if (syxmp.dev.UiRobot.ACTIVE)
             t.hooks.add(new EntryHook("snake2d/Mouse", "update", "()Z", HOOK_MOUSE_UPDATE));
         t.redirects.add(new CallRedirect(mop + "*", null, "init/resources/RBIT$RBITImp", "or",

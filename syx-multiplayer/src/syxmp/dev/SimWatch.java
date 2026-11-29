@@ -1,0 +1,45 @@
+package syxmp.dev;
+
+import java.util.HashSet;
+import java.util.Set;
+
+import syxmp.client.Multiplayer;
+import syxmp.util.MpLog;
+
+/**
+ * Dev only (-Dsyxmp.simwatch=1): entry hook on simulation-state writers (an entity's direction,
+ * speed). In multiplayer they must only run inside a sub-step or a command; a call from anywhere
+ * else (rendering, UI, hover) changes state on one PC only. Each distinct call site is logged once
+ * with its stack. Never cancels the call.
+ */
+public final class SimWatch {
+
+    private static final Set<String> seen = new HashSet<>();
+
+    private SimWatch() {
+    }
+
+    public static boolean hit() {
+        if (!Multiplayer.active() || Multiplayer.ticking || Multiplayer.executingCmds || Multiplayer.reloading
+                || !syxmp.client.TickController.inLockstep())
+            return false;
+        StackTraceElement[] st = new Throwable().getStackTrace();
+        StringBuilder sb = new StringBuilder();
+        int shown = 0;
+        for (StackTraceElement e : st) {
+            String c = e.getClassName();
+            if (c.startsWith("syxmp.") || c.startsWith("java."))
+                continue;
+            sb.append(shown == 0 ? "" : " < ").append(c).append('.').append(e.getMethodName()).append(':').append(e.getLineNumber());
+            if (++shown == 9)
+                break;
+        }
+        String key = sb.toString();
+        synchronized (seen) {
+            if (!seen.add(key))
+                return false;
+        }
+        MpLog.err("SIM WRITE OUTSIDE THE SIMULATION [" + Thread.currentThread().getName() + "]: " + key);
+        return false;
+    }
+}

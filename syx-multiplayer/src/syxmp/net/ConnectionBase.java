@@ -96,9 +96,13 @@ public abstract class ConnectionBase {
     }
 
     /** Called by the transport with one complete frame (header byte + payload). */
+    /** Wall-clock time of the last frame received (client watchdog). */
+    public volatile long lastReceivedMs = System.currentTimeMillis();
+
     public void handleReceiveRaw(byte[] frame) {
         if (stateEnum == ConnectionStateEnum.DISCONNECTED || frame.length == 0)
             return;
+        lastReceivedMs = System.currentTimeMillis();
         try {
             int header = frame[0] & 0xFF;
             int packetId = header & PACKET_ID_MASK;

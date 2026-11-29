@@ -88,6 +88,12 @@ public final class ClientPlayingState extends MpConnectionState {
             }
             case SERVER_DISCONNECT -> {
                 int reason = data.readByte();
+                if (MpDisconnectReason.of(reason) == MpDisconnectReason.RECONNECT && Multiplayer.session != null
+                        && !Multiplayer.session.isHost) {
+                    MpLog.info("host asked us to rejoin (it had closed our connection)");
+                    syxmp.client.ClientConnect.resync("host closed the connection");
+                    return true;
+                }
                 MpLog.err("disconnected by server: " + MpDisconnectReason.of(reason));
                 Multiplayer.session = null;
                 syxmp.ui.MpStatus.fail("disconnected by host: " + MpDisconnectReason.of(reason));

@@ -26,17 +26,18 @@ public final class MpAutosave {
 
     /** Once per frame, on the updater thread. */
     public static void frame() {
-        if (INTERVAL_MS <= 0 || !Multiplayer.active() || !Multiplayer.session.isHost
-                || !TickController.inLockstep() || Multiplayer.reloading || TickController.desynced
-                || TickController.simulatingTarget >= 0) {
+        if (INTERVAL_MS <= 0 || !Multiplayer.active() || !Multiplayer.session.isHost) {
             nextAt = 0;
             return;
         }
         long now = System.currentTimeMillis();
-        if (nextAt == 0) {
+        if (nextAt == 0)
             nextAt = now + INTERVAL_MS;
+        // During a join or resync: wait, keeping the schedule (restarting it on every rejoin meant no
+        // autosave at all in a session with frequent resyncs).
+        if (!TickController.inLockstep() || Multiplayer.reloading || TickController.desynced
+                || TickController.simulatingTarget >= 0)
             return;
-        }
         if (now < nextAt)
             return;
         try {

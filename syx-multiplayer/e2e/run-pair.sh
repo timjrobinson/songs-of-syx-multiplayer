@@ -26,5 +26,5 @@ elif [ "${JOINER_MODE:-game}" = "menu" ]; then
 else
   JOINER_ARGS="-Dsyxmp.autoload=1 -Dsyxmp.autojoin=127.0.0.1:30599"; JOINER_DELAY=40
 fi
-SYX_DATA_HOME="$PROJ/.mp-test-home" nohup $SETSID "$HERE/run-instance.sh" "$LOGDIR/joiner.log" 1920 $JOINER_DELAY $JOINER_ARGS "$@" >/dev/null 2>&1 &
+SYX_DATA_HOME="$PROJ/.mp-test-home" nohup $SETSID "$HERE/run-instance.sh" "$LOGDIR/joiner.log" 1920 $JOINER_DELAY $JOINER_ARGS "$@" ${JOINER_EXTRA:-} >/dev/null 2>&1 &
 echo "launched; logs in $LOGDIR"
