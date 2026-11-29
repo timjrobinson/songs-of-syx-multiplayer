@@ -4,7 +4,7 @@ Co-op multiplayer for [Songs of Syx](https://songsofsyx.com/): several
 players run one shared settlement together. Everyone can do everything:
 build, manage, fight, trade. Game speed and pause are shared.
 
-This is **Stonefletcher's continuation** of
+This is **Stonefletcher Productions' continuation** of
 [Tim Robinson's Syx Multiplayer](https://github.com/timjrobinson/songs-of-syx-multiplayer)
 (MIT). The architecture is his: a port of
 [RimWorld Multiplayer](https://github.com/rwmt/Multiplayer), deterministic
@@ -87,7 +87,7 @@ campaign test in [docs/CAMPAIGN-TEST.md](docs/CAMPAIGN-TEST.md) is for.
 ### 1. Install the mod — every player
 
 1. Download `SyxMultiplayer-<version>.zip` from the
-   [latest release](https://github.com/stonefletcher/stonefletcher-songs-of-syx-multiplayer/releases/latest).
+   [latest release](https://github.com/Stonefletcher-Productions-LLC/stonefletcher-songs-of-syx-multiplayer/releases/latest).
 2. Find your game data folder (`<data>` below). It is where the game keeps
    saves and settings, **not** the install folder:
 
@@ -267,6 +267,6 @@ Temurin 21 JRE); RimWorld Multiplayer **0.11.5**, wire protocol 54.
 
 ## License
 
-[MIT](LICENSE), copyright Tim Robinson (original mod) and Stonefletcher
+[MIT](LICENSE), copyright Tim Robinson (original mod) and Stonefletcher Productions LLC
 (fork changes). The bundled [ASM](https://asm.ow2.io/) library is BSD-3-Clause.
 Songs of Syx itself is not included: you need your own copy of the game.
