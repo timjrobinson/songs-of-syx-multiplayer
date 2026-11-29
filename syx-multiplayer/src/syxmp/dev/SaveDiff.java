@@ -32,6 +32,10 @@ public final class SaveDiff {
     private static final Field BUFFER = ReflectUtil.field(FilePutter.class, "buffer");
     private static final Method SAVE = ReflectUtil.method(Savable.class, "save", FilePutter.class);
 
+    /** Full per-section tables in the log: only when hunting (-Dsyxmp.hashlog=1, or the dev hash flags). */
+    private static final boolean VERBOSE = System.getProperty("syxmp.hashlog") != null
+            || System.getProperty("syxmp.hashevery") != null || System.getProperty("syxmp.autohash") != null;
+
     public record Entry(String key, int length, long hash) {
     }
 
@@ -89,6 +93,7 @@ public final class SaveDiff {
                     h *= 0x100000001b3L;
                 }
                 res.add(new Entry(key, end - start, h));
+                dump(key, buf, start, end);
             }
             // and the tile map's own layers (TileMap.java:94), keyed TMAP/<resource>
             Class<?> tmRes = Class.forName("settlement.tilemap.TileMap$Resource");
@@ -111,6 +116,7 @@ public final class SaveDiff {
                     h *= 0x100000001b3L;
                 }
                 res.add(new Entry(key, end - start, h));
+                dump(key, buf, start, end);
             }
             // Unsaved, derived maps that the sim reads: path availability (PLACEMENT.placable reads
             // .player, pathing reads solidity) and the room map incl. planning instances.
@@ -137,7 +143,7 @@ public final class SaveDiff {
                 b[p - start] = buf.get(p);
             Path dir = syxmp.agent.AgentInstaller.dataDir().resolve("logs");
             Files.createDirectories(dir);
-            Files.write(dir.resolve("syxmp-dump-" + key.replace('/', '_') + "-" + GAME.updateI() + ".bin"), b);
+            Files.write(dir.resolve("syxmp-dump-" + key.replaceAll("[^A-Za-z0-9._]", "_") + "-" + GAME.updateI() + ".bin"), b);
         } catch (Exception e) {
             MpLog.err("hash dump failed", e);
         }
@@ -164,7 +170,12 @@ public final class SaveDiff {
         sb.append("[SyxMP:hash] end (").append(System.currentTimeMillis() - start).append("ms)");
         // The host's table rides along with its next sync opinion; every client compares its own.
         syxmp.desync.SyncCoordinator.recordStateHashes(entries);
-        System.out.println(sb);
-        MpLog.info(sb.toString()); // also into syxmp.log: stdout is not kept by the Steam launch
+        if (VERBOSE) {
+            System.out.println(sb);
+            MpLog.info(sb.toString()); // also into syxmp.log: stdout is not kept by the Steam launch
+        } else {
+            MpLog.info("state hashed at " + tag + " updateI=" + GAME.updateI() + " (" + entries.size()
+                    + " sections, " + (System.currentTimeMillis() - start) + "ms)");
+        }
     }
 }

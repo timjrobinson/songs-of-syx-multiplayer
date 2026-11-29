@@ -59,7 +59,13 @@ public final class SyncCoordinator {
             return;
         current.stateKeys = new java.util.ArrayList<>();
         current.stateHashes = new java.util.ArrayList<>();
+        // While a room plan is in progress its issuer's copy carries UI-only tile flags (item hover /
+        // preview bits in the planning instance); they vanish at construct or cancel. Not comparable.
+        boolean planning = syxmp.sync.PlacerLock.planNonEmpty();
         for (syxmp.dev.SaveDiff.Entry e : entries) {
+            if (planning && (e.key().equals("SETT") || e.key().equals("SETT/TMAP")
+                    || e.key().equals("TMAP/settlement.room.main.ROOMS")))
+                continue;
             current.stateKeys.add(e.key());
             current.stateHashes.add(e.hash() * 31 + e.length());
         }
@@ -119,8 +125,14 @@ public final class SyncCoordinator {
                     if (sd != null) {
                         stateMismatches++;
                         MpLog.err("STATE MISMATCH vs host in window " + l.startTimer + ": " + sd);
+                        String act = actOnStateMismatch(sd);
+                        if (act != null) {
+                            onDesync(l.startTimer, "state mismatch in " + act);
+                            return;
+                        }
                     } else {
                         MpLog.info("state check ok in window " + l.startTimer);
+                        mismatchedBeforeResync.clear();
                     }
                 }
                 matched.add(r);
@@ -128,6 +140,39 @@ public final class SyncCoordinator {
             }
         }
         remote.removeAll(matched);
+    }
+
+    /** Sections that still differed right after a resync for them: reported, no longer acted on. */
+    private static final java.util.Set<String> tolerated = new java.util.HashSet<>();
+    private static final java.util.Set<String> mismatchedBeforeResync = new java.util.HashSet<>();
+
+    /**
+     * Decide whether a state mismatch should resync this client. A resync replaces our state with
+     * the host's, so a section that differs AGAIN at the first check after one is not simulation
+     * drift (it is per-player or load-dependent data): tolerate it for the rest of the session
+     * instead of resyncing every few minutes.
+     * @return the sections to resync for, or null to only report.
+     */
+    private static String actOnStateMismatch(String sections) {
+        java.util.List<String> all = new java.util.ArrayList<>(java.util.Arrays.asList(sections.split(" ")));
+        // SETT and SETT/TMAP are aggregates of the SETT/* and TMAP/* sections: act on the leaves.
+        boolean leaf = false;
+        for (String k : all)
+            if (k.startsWith("SETT/") && !k.equals("SETT/TMAP") || k.startsWith("TMAP/"))
+                leaf = true;
+        if (leaf) {
+            all.remove("SETT");
+            all.remove("SETT/TMAP");
+        }
+        for (String k : all)
+            if (mismatchedBeforeResync.contains(k) && tolerated.add(k))
+                MpLog.err("state section " + k + " differs again right after a resync: ignoring it for this session");
+        mismatchedBeforeResync.clear();
+        all.removeAll(tolerated);
+        if (all.isEmpty() || Multiplayer.session == null || Multiplayer.session.isHost)
+            return null;
+        mismatchedBeforeResync.addAll(all);
+        return String.join(" ", all);
     }
 
     private static void onDesync(int atTimer, String what) {

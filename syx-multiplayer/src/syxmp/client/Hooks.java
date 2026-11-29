@@ -109,7 +109,9 @@ public final class Hooks {
         SyncTemplates.registerAt(PatchTable.HOOK_MOVE_REMOVE, syxmp.sync.RoomToolSync::moveRemoveClick);
         SyncTemplates.registerAt(PatchTable.HOOK_MOVE_PASTE, syxmp.sync.RoomToolSync::movePastePlace);
         SyncTemplates.registerAt(PatchTable.HOOK_MARK_ADD, syxmp.sync.NameSync::markPlace);
-        SyncTemplates.registerAt(PatchTable.HOOK_REFURNISH, syxmp.sync.RoomToolSync::refurnishInit);
+        SyncTemplates.registerAt(PatchTable.HOOK_REFURNISH,
+                (self, args) -> syxmp.sync.PlacerLock.refuse(self, args) || syxmp.sync.RoomToolSync.refurnishInit(self, args));
+        SyncTemplates.registerAt(PatchTable.HOOK_PLACER_OPEN, syxmp.sync.PlacerLock::refuse);
         SyncTemplates.registerAt(PatchTable.HOOK_DEAL_ACCEPT, syxmp.sync.SyncActions::dealAcceptClick);
         SyncTemplates.registerAt(PatchTable.HOOK_DEAL_DECLINE, syxmp.sync.SyncActions::dealDeclineClick);
         // Generated battles (GenBattleSync) and in-session vanilla loads.

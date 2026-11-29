@@ -85,6 +85,7 @@ public final class SaveTransfer {
         syxmp.desync.SyncCoordinator.reset();
         BattleSync.reset();
         syxmp.sync.BattleOrderSync.reset();
+        syxmp.sync.PlacerLock.reset();
         syxmp.sync.WorldBattleSync.reset();
         syxmp.sync.GenBattleSync.reset();
         syxmp.sync.ObjectPaths.invalidate();

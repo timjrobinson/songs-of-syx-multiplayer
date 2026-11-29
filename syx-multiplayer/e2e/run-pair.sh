@@ -6,7 +6,7 @@ set -u
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 PROJ="$(cd "$HERE/../.." && pwd)"
 LOGDIR="${LOGDIR:-$HERE/logs}"; mkdir -p "$LOGDIR"
-"$HERE/kill-games.sh"; sleep 2
+"$HERE/kill-games.sh"; sleep 2; rm -f "$LOGDIR/host.log" "$LOGDIR/joiner.log"
 # Data dirs: host = the real one, joiner = under .mp-test-home (see run-instance.sh).
 case "$(uname -s)" in
   MINGW*|MSYS*|CYGWIN*) # Windows: the host is isolated too (the real profile may have other mods enabled)

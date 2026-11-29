@@ -53,6 +53,7 @@ public final class CommandExecutor {
                 }
             }
             syxmp.desync.SyncCoordinator.recordCommand(RND.rInt());
+            syxmp.sync.PlacerLock.afterCommand(cmd.playerId);
         } catch (Exception e) {
             MpLog.err("error executing " + cmd, e);
             GAME.Notify("SyxMP: error executing command " + cmd.type);

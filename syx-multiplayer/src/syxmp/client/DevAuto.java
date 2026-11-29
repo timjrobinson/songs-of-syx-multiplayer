@@ -294,7 +294,8 @@ public final class DevAuto {
 
         if (AUTOBUILD != null && buildStep < 6 && Multiplayer.active() && TickController.inLockstep()
                 && TickController.simulatingTarget < 0 && !Multiplayer.reloading
-                && Multiplayer.session.players.size() >= 2 && !Multiplayer.session.isHost) {
+                && Multiplayer.session.players.size() >= 2 && !Multiplayer.session.isHost
+                && TickController.speed > 0 && TickController.tickUntil - TickController.timer < 30) {
             buildFrames++;
             settlement.room.main.placement.RoomPlacer placer = settlement.main.SETT.ROOMS().placement.placer;
             if (buildStep == 0 && buildFrames >= 60) {
@@ -364,13 +365,13 @@ public final class DevAuto {
                     } else
                         MpLog.info("[auto] build: no door at " + e[0] + "," + e[1] + ": " + door.isPlacable(e[0], e[1], null, null));
                 }
-            } else if (buildStep == 4 && buildFrames >= 270) {
+            } else if (buildStep == 4 && buildFrames >= 270 + Integer.getInteger("syxmp.autobuild.hold", 0)) {
                 buildStep = 5;
                 MpLog.info("[auto] build: construct; problem=" + placer.createProblem() + " size " + placer.size()
                         + " autoWalls " + placer.autoWalls.is() + " structure " + placer.structure.get());
                 placer.create();
                 view.main.VIEW.s().tools.placer.deactivate();
-            } else if (buildStep == 5 && buildFrames >= 330) {
+            } else if (buildStep == 5 && buildFrames >= 330 + Integer.getInteger("syxmp.autobuild.hold", 0)) {
                 buildStep = 6;
                 MpLog.info("[auto] build: requesting state hashes");
                 syxmp.net.ByteWriter w = new syxmp.net.ByteWriter(1);
@@ -382,7 +383,8 @@ public final class DevAuto {
         if (AUTOREFURNISH != null && refurnishStep < 3 && Multiplayer.active() && TickController.inLockstep()
                 && TickController.simulatingTarget < 0 && !Multiplayer.reloading
                 && Multiplayer.session.players.size() >= 2
-                && Multiplayer.session.isHost == "host".equals(AUTOREFURNISH_ROLE)) {
+                && Multiplayer.session.isHost == "host".equals(AUTOREFURNISH_ROLE)
+                && TickController.speed > 0 && TickController.tickUntil - TickController.timer < 30) {
             refurnishFrames++;
             if (refurnishStep == 0 && refurnishFrames >= 60) {
                 refurnishStep = 1;

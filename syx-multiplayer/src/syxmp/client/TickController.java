@@ -87,6 +87,7 @@ public final class TickController {
         syxmp.sync.SyncActions.frame();
         syxmp.desync.SyncCoordinator.frame();
         DevAuto.gameTick();
+        syxmp.desync.StateCheck.frame();
 
         if (!Multiplayer.active()) {
             vanillaUpdate(game, ds, slowDown);

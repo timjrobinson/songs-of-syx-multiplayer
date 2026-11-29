@@ -71,6 +71,9 @@ public final class AutoSync {
      */
     private static boolean stagePlacer(String key, Object self, Object[] args, Class<?>[] types) {
         settlement.room.main.placement.RoomPlacer p = (settlement.room.main.placement.RoomPlacer) self;
+        // Staging clears the plan in the shared placer: not while another player is designing a room.
+        if (PlacerLock.refuse(self, args))
+            return true;
         boolean unchanged = p.blueprint() == args[0] && p.size() == 0 && !p.hasHistory()
                 && args[1] instanceof Integer up && up == 0;
         if (!unchanged && !send(key, self, args, types))

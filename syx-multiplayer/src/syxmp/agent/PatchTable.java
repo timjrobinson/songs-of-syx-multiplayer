@@ -95,6 +95,8 @@ public final class PatchTable {
     public static final int HOOK_PROD_RATE = 48;
 
     // Sync-method hooks (bound to SyncMethod handlers by SyxSync) start at 100.
+    /** UIRoomPlacer.init(blueprint, ...): refused while another player's room plan is in progress (PlacerLock). */
+    public static final int HOOK_PLACER_OPEN = 49;
     public static final int HOOK_IMMIGRATION_ADMIT = 100;
 
     public record CallRedirect(
@@ -456,6 +458,10 @@ public final class PatchTable {
         t.hooks.add(new EntryHook(mop + "$Paster", "place", multiPlace, HOOK_MOVE_PASTE));
         t.hooks.add(new EntryHook("view/sett/ui/room/construction/UIRoomPlacer", "init",
                 "(Lsettlement/room/main/Room$RoomInstanceImp;)V", HOOK_REFURNISH));
+        t.hooks.add(new EntryHook("view/sett/ui/room/construction/UIRoomPlacer", "init",
+                "(Lsettlement/room/main/RoomBlueprintImp;II)V", HOOK_PLACER_OPEN));
+        t.hooks.add(new EntryHook("view/sett/ui/room/construction/UIRoomPlacer", "init",
+                "(Lsettlement/room/main/RoomBlueprintImp;Lsettlement/room/main/category/RoomCategorySub;)V", HOOK_PLACER_OPEN));
         t.redirects.add(new CallRedirect(mop + "*", null, "init/resources/RBIT$RBITImp", "or",
                 "(Linit/resources/RBIT;)Linit/resources/RBIT$RBITImp;", "syxmp/sync/UiRedirects", "rbitOr"));
 
