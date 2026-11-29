@@ -70,6 +70,15 @@ campaign test in [docs/CAMPAIGN-TEST.md](CAMPAIGN-TEST.md) is for.
   room tool, which then crashed while drawing (second human test); planner ownership now starts
   when a blueprint is staged, and a dangling tool is closed. Other players' cursors no longer
   show over the Esc menu.
+- **0.4.5**: a player dropped over Steam was stuck in an endless reconnect loop (Steam closes a
+  connection without telling the other side); the host now tells such a client to rejoin, the
+  client rejoins after 30 s without data from the host, and stray packets during a join are
+  dropped instead of fatal. The state check and the MP autosave kept restarting their timers on
+  every rejoin (one check and no autosave in a 15-minute session); fixed. The game window no
+  longer auto-minimises when another application is clicked (borderless/fullscreen).
+- **Under investigation:** desyncs every few minutes at 25x speed in a human session; reproduced
+  on the host's city, narrowed to one citizen's facing direction next to a house that just
+  finished construction.
 
 ## How the testing works
 
