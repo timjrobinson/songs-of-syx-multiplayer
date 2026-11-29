@@ -24,17 +24,19 @@ public final class StateCheck {
 
     /** Once per frame. */
     public static void frame() {
-        if (INTERVAL_MS <= 0 || !Multiplayer.active() || !Multiplayer.session.isHost
-                || !TickController.inLockstep() || Multiplayer.reloading || TickController.desynced
-                || TickController.simulatingTarget >= 0 || Multiplayer.session.players.size() < 2) {
+        if (INTERVAL_MS <= 0 || !Multiplayer.active() || !Multiplayer.session.isHost) {
             nextAt = 0;
             return;
         }
         long now = System.currentTimeMillis();
-        if (nextAt == 0) {
+        if (nextAt == 0)
             nextAt = now + INTERVAL_MS;
+        // Busy (a join or resync in progress, nobody else here): keep the schedule and check once it
+        // is over. Restarting the interval here meant that with a rejoin every few minutes the check
+        // never came due (one check in a 15-minute two-player session).
+        if (!TickController.inLockstep() || Multiplayer.reloading || TickController.desynced
+                || TickController.simulatingTarget >= 0 || Multiplayer.session.players.size() < 2)
             return;
-        }
         if (now < nextAt)
             return;
         nextAt = now + INTERVAL_MS;
