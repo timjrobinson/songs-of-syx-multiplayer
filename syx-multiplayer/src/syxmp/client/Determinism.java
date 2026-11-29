@@ -40,6 +40,84 @@ public final class Determinism {
         return uncached;
     }
 
+    // --- tick-keyed lazy caches (agent/TickGuardVisitor) ---------------------------------------
+
+    private static final int FAR = 0x20000000;
+
+    /**
+     * Stands in for GAME.updateI() where the game compares it with a cache key
+     * ({@code key == updateI}, {@code key != updateI}, {@code abs(key - updateI) > N}).
+     *
+     * - Simulation context (sub-step, command, afterTick): vanilla, except the FIRST read of a cache
+     *   since the last load, which is forced to refresh (the value returned is far from the key).
+     *   That depends only on the simulation, so it happens at the same moment on every client.
+     * - UI context: a simulation-owned cache is always "fresh" for the UI (the key itself is
+     *   returned), so a panel never refreshes it and shows the simulation's last value. Everything
+     *   in the simulation packages is simulation-owned except a short list of display-only caches
+     *   (TickGuards.displayOnly), which stay vanilla until the simulation is seen reading them.
+     *
+     * Many of these caches are incremental (they advance a scan or an index per refresh), which is
+     * why the UI must not be allowed even one refresh of a cache the simulation uses.
+     */
+    public static int tickGuard(int key, int site) {
+        if (!Multiplayer.active() || Multiplayer.reloading || !TickController.inLockstep())
+            return GAME.updateI();
+        if (Multiplayer.gameThread != null && Thread.currentThread() != Multiplayer.gameThread)
+            return GAME.updateI();
+        boolean[] read = syxmp.agent.TickGuards.simRead;
+        if (Multiplayer.ticking || Multiplayer.executingCmds) {
+            if (GUARD_LOG && site < syxmp.agent.TickGuards.simReads.length)
+                syxmp.agent.TickGuards.simReads[site]++;
+            if (!read[site]) {
+                read[site] = true;
+                syxmp.agent.TickGuards.simOwned[site] = true;
+                return key + FAR;
+            }
+            return GAME.updateI();
+        }
+        if (syxmp.agent.TickGuards.simOwned[site]) {
+            if (GUARD_LOG && key != GAME.updateI() && site < syxmp.agent.TickGuards.uiRefused.length)
+                syxmp.agent.TickGuards.uiRefused[site]++;
+            return key;
+        }
+        return GAME.updateI();
+    }
+
+    /**
+     * The calendar-keyed variant ({@code if (day != TIME.days().bitsSinceStart()) roll over}): the
+     * roll-over is a mutation (history shifts, daily resets), so there is no forced first refresh;
+     * the UI simply never triggers it for a simulation-owned object and sees the last rolled state.
+     */
+    public static int timeGuard(int key, int now, int site) {
+        if (!Multiplayer.active() || Multiplayer.reloading || !TickController.inLockstep())
+            return now;
+        if (Multiplayer.gameThread != null && Thread.currentThread() != Multiplayer.gameThread)
+            return now;
+        if (Multiplayer.ticking || Multiplayer.executingCmds) {
+            syxmp.agent.TickGuards.simOwned[site] = true;
+            if (GUARD_LOG && site < syxmp.agent.TickGuards.simReads.length)
+                syxmp.agent.TickGuards.simReads[site]++;
+            return now;
+        }
+        if (syxmp.agent.TickGuards.simOwned[site]) {
+            if (GUARD_LOG && key != now && site < syxmp.agent.TickGuards.uiRefused.length)
+                syxmp.agent.TickGuards.uiRefused[site]++;
+            return key;
+        }
+        return now;
+    }
+
+    private static final boolean GUARD_LOG = "1".equals(System.getProperty("syxmp.guardlog"));
+    private static long guardLogAt;
+
+    /** -Dsyxmp.guardlog=1: every minute, which caches the simulation read and which UI refreshes were refused. */
+    public static void guardLogFrame() {
+        if (!GUARD_LOG || System.currentTimeMillis() < guardLogAt)
+            return;
+        guardLogAt = System.currentTimeMillis() + 60_000;
+        syxmp.util.MpLog.info("[guard] tick caches:" + syxmp.agent.TickGuards.report());
+    }
+
     public static void afterTick(GAME game) {
         if (Multiplayer.active() && (Multiplayer.reloading || TickController.inLockstep()))
             return;

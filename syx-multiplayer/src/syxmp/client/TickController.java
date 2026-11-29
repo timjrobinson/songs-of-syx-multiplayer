@@ -95,6 +95,7 @@ public final class TickController {
         syxmp.dev.UiRobot.gameTick();
         syxmp.desync.StateCheck.frame();
         MpAutosave.frame();
+        Determinism.guardLogFrame();
 
         if (!Multiplayer.active()) {
             vanillaUpdate(game, ds, slowDown);
@@ -133,7 +134,7 @@ public final class TickController {
             return;
         }
 
-        if (frozen)
+        if (frozen || syxmp.dev.UiRobot.holdTicks)
             return;
 
         accumMs += frameMs;

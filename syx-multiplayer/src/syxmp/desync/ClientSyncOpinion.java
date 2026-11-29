@@ -90,9 +90,10 @@ public final class ClientSyncOpinion {
     public String compareTo(ClientSyncOpinion other) {
         if (startTimer != other.startTimer)
             return "window mismatch " + startTimer + " vs " + other.startTimer;
-        if (joinPointTimer >= 0 && joinPointTimer == other.joinPointTimer
-                && joinPointHash != other.joinPointHash)
-            return "STATE HASH mismatch at join point " + joinPointTimer;
+        // (The whole-save hash taken at a join point is NOT compared: the save contains per-player
+        // sections - achievement counters, camera, which messages were seen - so with two players
+        // already in the game it differed at every join point and every third join or /joinpoint
+        // was a false desync. The per-section state check does this job, with those sections left out.)
         String r = compareLists(subStepStates, other.subStepStates, "sub-step");
         if (r != null)
             return r + describeSubSteps(other);

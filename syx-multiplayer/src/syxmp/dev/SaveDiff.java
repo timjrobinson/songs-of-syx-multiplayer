@@ -46,6 +46,7 @@ public final class SaveDiff {
 
     public static List<Entry> hashes() {
         List<Entry> res = new ArrayList<>();
+        syxmp.client.StateSettle.run();
         try {
             if (scratch == null)
                 scratch = Files.createTempDirectory("syxmp-hash").resolve("hash.save");

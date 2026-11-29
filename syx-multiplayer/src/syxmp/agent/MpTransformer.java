@@ -147,6 +147,16 @@ public final class MpTransformer implements ClassFileTransformer {
             if (!redirects.isEmpty() || !fieldRedirects.isEmpty())
                 mv = new RedirectingMethodVisitor(mv, redirects, fieldRedirects, this);
 
+            // Tick-keyed lazy caches (TickGuardVisitor), unless this class has its own updateI redirect.
+            boolean ownUpdateI = false;
+            for (PatchTable.CallRedirect r : redirects)
+                ownUpdateI |= r.targetOwner().equals("game/GAME") && r.targetName().equals("updateI");
+            if (!ownUpdateI && TickGuardVisitor.applies(className) && !name.equals("<clinit>"))
+                mv = new TickGuardVisitor(mv, () -> {
+                    changed = true;
+                    changedBeyondClinit = true;
+                });
+
             for (PatchTable.EntryHook h : table.hooks)
                 if (h.owner().equals(className) && h.name().equals(name) && h.desc().equals(desc)) {
                     boolean isStatic = (access & Opcodes.ACC_STATIC) != 0;
