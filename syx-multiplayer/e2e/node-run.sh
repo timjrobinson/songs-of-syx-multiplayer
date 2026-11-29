@@ -30,9 +30,10 @@ mkdir -p "$DATA/mods" "$DATA/logs" && rm -rf "$DATA/mods/SyxMultiplayer" && cp -
 echo "mod: $(grep VERSION "$DATA/mods/SyxMultiplayer/_Info.txt")"
 mkdir -p "$ROOT/logs-old" && mv "$DATA"/logs/syxmp* "$ROOT/logs-old/" 2>/dev/null
 
+touch "$LOG.start"
 MOD="$(cygpath -m "$DATA")/mods/SyxMultiplayer/V71/script/SyxMultiplayer.jar"
 ( cd "$GAME" && export APPDATA="$(cygpath -w "$HOME_DIR")" && MSYS_NO_PATHCONV=1 ./jre/bin/java.exe "-javaagent:$MOD" -Xms512m -Xmx4096m -Dfile.encoding=UTF-8 \
-    "-Dsyxmp.autojoinmenu=$HOSTADDR" "$@" -cp "$MOD;base/script/000_Tutorial.jar;base/script/001_Tutorial.jar;SongsOfSyx.jar" init.MainProcess > "$LOG" 2>&1 ) &
+    "-D${JOINPROP:-syxmp.autojoinmenu}=$HOSTADDR" "$@" -cp "$MOD;base/script/000_Tutorial.jar;base/script/001_Tutorial.jar;SongsOfSyx.jar" init.MainProcess > "$LOG" 2>&1 ) &
 t0=$(date +%s); ready=0; why="time limit"
 while true; do
   sleep 5; now=$(date +%s)
@@ -41,7 +42,8 @@ while true; do
     [ $ready = 0 ] && [ $((now-t0)) -gt 300 ] && { why="never joined"; break; }
   fi
   grep -aq "DESYNC" "$LOG" 2>/dev/null && { why="desync"; sleep 40; break; }
-  grep -aq "ERROR IN UPDATER\|connection lost" "$LOG" 2>/dev/null && { why="error/connection lost"; sleep 5; break; }
+  grep -aq "ERROR IN UPDATER" "$LOG" 2>/dev/null && { why="CRASH"; sleep 5; break; }
+  grep -aq "connection lost" "$LOG" 2>/dev/null && ! grep -aq "resync" "$LOG" && { why="connection lost"; sleep 5; break; }
   tasklist 2>/dev/null | grep -qi "java.exe" || { why="game exited"; break; }
   [ $ready != 0 ] && [ $((now-ready)) -ge "$WATCH" ] && break
 done
@@ -51,6 +53,10 @@ echo "desync lines: $(grep -ac DESYNC "$LOG")  state ok: $(grep -ac 'state check
 grep -a "DESYNC\|STATE MISMATCH\|Exception" "$LOG" | cut -c1-260 | head -12
 echo "last clock: $(grep -a 'clock:' "$LOG" | tail -1 | cut -c1-100)"
 up "$LOG" joiner.log; up "$DATA/logs/syxmp.log" syxmp.log
+up "$DATA/logs/syxmp-monkey.txt" monkey.txt
+for f in "$GAME"/errorLogs/*; do [ -f "$f" ] && [ "$f" -nt "$LOG.start" ] && up "$f" "crash-$(basename "$f" | tr -c 'A-Za-z0-9._
+-' _)"; done
+grep -a "UNSYNCED" "$LOG" | sed 's/^[^U]*UNSYNCED/UNSYNCED/' | sort | uniq -c | sort -rn | head -20
 for f in "$DATA"/logs/syxmp-desync-*.txt; do [ -f "$f" ] && up "$f" desync-report.txt; done
 up "$DATA/logs/syxmp-rnd-desync.txt" rnd-desync.txt
 [ "$why" = "desync" ] && up "$DATA/logs/syxmp-rnd.txt" rnd.txt

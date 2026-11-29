@@ -57,6 +57,11 @@ public final class SteamMp {
         }
     }
 
+    /** Hosting: is a friends lobby open for this game? */
+    public static boolean lobbyOpen() {
+        return impl() != null && SteamMpImpl.lobbyOpen;
+    }
+
     public static boolean available() {
         return impl() != null;
     }
@@ -84,13 +89,13 @@ public final class SteamMp {
         return i == null ? Collections.emptyList() : i.friendLobbies();
     }
 
-    public static void joinLobby(long lobbyId, String username) {
+    public static void joinLobby(long lobbyId, String username, String password) {
         SteamMpImpl i = impl();
         if (i == null) {
             MpLog.err("steam not available");
             return;
         }
-        i.joinLobby(lobbyId, username);
+        i.joinLobby(lobbyId, username, password);
     }
 
     /** The in-process server is up: open a friends-only lobby and advertise it. */

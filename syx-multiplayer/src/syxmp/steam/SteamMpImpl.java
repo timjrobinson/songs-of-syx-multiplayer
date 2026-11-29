@@ -69,23 +69,56 @@ final class SteamMpImpl {
     /** Lobby we are joining (client), pending onLobbyEnter. */
     private SteamID joiningLobby;
     private String joinUsername;
+    /** Sent with a Steam join: it was always empty, so a host with a password refused every Steam joiner. */
+    private String joinPassword = "";
     private final SteamNetworking.P2PSessionState sessionState = new SteamNetworking.P2PSessionState();
     private ByteBuffer readBuf = ByteBuffer.allocateDirect(1 << 16);
     private final int[] sizeOut = new int[1];
 
+    private static int initTries;
+    private static long nextInitAt;
+    /** True once a lobby is open for the hosted game (shown in the in-game multiplayer panel). */
+    static volatile boolean lobbyOpen;
+
+    /**
+     * Steam is tried at start and, if it was not ready (a launch while the Steam client was still
+     * starting failed once and was never retried), again every 15 s, up to 4 times.
+     */
     static SteamMpImpl get() {
-        if (!initTried) {
+        if (instance == null && initTries < 4 && System.currentTimeMillis() >= nextInitAt) {
+            initTries++;
             initTried = true;
+            nextInitAt = System.currentTimeMillis() + 15_000;
             instance = tryInit();
         }
         return instance;
     }
 
+    /**
+     * Launched outside Steam (the game's exe, a shortcut), the process has no SteamAppId and
+     * SteamAPI.init fails even with Steam running. The Steam API then reads the app id from
+     * steam_appid.txt in the working directory (the game folder); write it once if missing.
+     */
+    private static void ensureAppId() {
+        if (System.getenv("SteamAppId") != null)
+            return;
+        try {
+            java.nio.file.Path f = java.nio.file.Path.of(System.getProperty("user.dir"), "steam_appid.txt");
+            if (!java.nio.file.Files.exists(f)) {
+                java.nio.file.Files.writeString(f, "1162750");
+                MpLog.info("steam: not launched through Steam; wrote " + f);
+            }
+        } catch (Exception e) {
+            MpLog.info("steam: could not write steam_appid.txt: " + e);
+        }
+    }
+
     private static SteamMpImpl tryInit() {
         try {
             SteamNatives.load();
+            ensureAppId();
             if (!SteamAPI.init()) {
-                MpLog.info("steam: not available (not started through Steam, or Steam not running)");
+                MpLog.info("steam: not available (is the Steam client running?) - attempt " + initTries + "/4");
                 return null;
             }
             SteamMpImpl impl = new SteamMpImpl();
@@ -203,13 +236,14 @@ final class SteamMpImpl {
 
     // ---- joining --------------------------------------------------------------
 
-    void joinLobby(long lobbyId, String username) {
+    void joinLobby(long lobbyId, String username, String password) {
         if (Multiplayer.active()) {
             MpLog.err("steam: already in a session");
             return;
         }
         joiningLobby = SteamID.createFromNativeHandle(lobbyId);
         joinUsername = username;
+        joinPassword = password == null ? "" : password;
         syxmp.ui.MpStatus.set("joining steam lobby...");
         matchmaking.joinLobby(joiningLobby);
     }
@@ -229,9 +263,11 @@ final class SteamMpImpl {
         SteamConnection conn = new SteamConnection(networking, owner, MainThread::enqueue);
         connections.put(conn.remoteHandle, conn);
         MpLog.info("steam: connecting to host " + friends.getFriendPersonaName(owner));
-        ClientConnect.attach(conn, joinUsername, "");
-        if (Multiplayer.session != null)
+        ClientConnect.attach(conn, joinUsername, joinPassword);
+        if (Multiplayer.session != null) {
             Multiplayer.session.joinLobby = SteamID.getNativeHandle(lobbyId);
+            Multiplayer.session.joinPassword = joinPassword;
+        }
         conn.onClosed = (reason, info) -> ClientConnect.onConnectionLost(conn, reason, info);
     }
 
@@ -289,6 +325,7 @@ final class SteamMpImpl {
             friends.setRichPresence("connect", connect);
             friends.setRichPresence("status", "Hosting: " + lobbyName);
             MpLog.info("steam: lobby created " + SteamID.getNativeHandle(lobby) + " (friends can join)");
+            lobbyOpen = true;
         }
 
         @Override
@@ -370,6 +407,6 @@ final class SteamMpImpl {
             // In a single-player game: the join loads the host's world over it.
             MpLog.info("steam: join requested from in-game");
         }
-        joinLobby(lobbyId, syxmp.ui.MpSettings.defaultUsername());
+        joinLobby(lobbyId, syxmp.ui.MpSettings.defaultUsername(), syxmp.ui.MpSettings.get("password", ""));
     }
 }

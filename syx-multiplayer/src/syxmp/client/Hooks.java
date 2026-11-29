@@ -82,6 +82,8 @@ public final class Hooks {
 
         // Leaving to the main menu ends the session (host: stops the server).
         SyncTemplates.registerAt(PatchTable.HOOK_EXIT_TO_MENU, (self, args) -> {
+            if (syxmp.dev.UiRobot.refuseExit())
+                return true;
             ClientConnect.disconnect("left to main menu");
             return false;
         });

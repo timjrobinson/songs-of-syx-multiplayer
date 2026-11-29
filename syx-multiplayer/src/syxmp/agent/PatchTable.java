@@ -99,6 +99,8 @@ public final class PatchTable {
     public static final int HOOK_PLACER_OPEN = 49;
     /** HomeInstance.resCount: lazy cache refresh that also turns candles off; sim/command context only in MP. */
     public static final int HOOK_HOME_RESCOUNT = 50;
+    /** snake2d.Mouse.update: skipped while the dev UI robot drives the pointer (dev.UiRobot). */
+    public static final int HOOK_MOUSE_UPDATE = 51;
     public static final int HOOK_IMMIGRATION_ADMIT = 100;
 
     public record CallRedirect(
@@ -470,6 +472,8 @@ public final class PatchTable {
         // PC only; the next use() then re-lit them there (Light.make draws RND): a two-PC desync ~25 min
         // into a session. In MP the refresh runs only inside the simulation or a synced command.
         t.hooks.add(new EntryHook("settlement/room/home/house/HomeInstance", "resCount", "()V", HOOK_HOME_RESCOUNT));
+        if (syxmp.dev.UiRobot.ACTIVE)
+            t.hooks.add(new EntryHook("snake2d/Mouse", "update", "()Z", HOOK_MOUSE_UPDATE));
         t.redirects.add(new CallRedirect(mop + "*", null, "init/resources/RBIT$RBITImp", "or",
                 "(Linit/resources/RBIT;)Linit/resources/RBIT$RBITImp;", "syxmp/sync/UiRedirects", "rbitOr"));
 

@@ -18,7 +18,10 @@ rm -f "$HOSTDATA/logs/syxmp-rnd.txt" "$JOINDATA/logs/syxmp-rnd.txt"
 SYX_DATA_HOME="${SYX_HOST_DATA_HOME:-}" nohup $SETSID "$HERE/run-instance.sh" "$LOGDIR/host.log" 0 0 -Dsyxmp.autoload=1 -Dsyxmp.autohost=1 -Dsyxmp.autounpause=1 "$@" >/dev/null 2>&1 &
 # JOINER_MODE=menu joins straight from the main menu (tests the menu join flow);
 # default loads its own save first and joins from in-game.
-if [ "${JOINER_MODE:-game}" = "menu" ]; then
+if [ "${JOINER_MODE:-game}" = "ui" ]; then
+  # Joins by clicking through the real menu (dev.UiRobot): entry, fields, typing, join button.
+  JOINER_ARGS="-Dsyxmp.uijoin=127.0.0.1:30599"; JOINER_DELAY=60
+elif [ "${JOINER_MODE:-game}" = "menu" ]; then
   JOINER_ARGS="-Dsyxmp.autojoinmenu=127.0.0.1:30599"; JOINER_DELAY=75
 else
   JOINER_ARGS="-Dsyxmp.autoload=1 -Dsyxmp.autojoin=127.0.0.1:30599"; JOINER_DELAY=40

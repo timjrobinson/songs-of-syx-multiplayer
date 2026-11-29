@@ -22,5 +22,5 @@ stop_relay() { [ "${STARTED_RELAY:-0}" = 1 ] && powershell -NoProfile -Command "
 trap stop_relay EXIT
 rm -f "$XFER/inbox/$LABEL-out.txt"
 "$HERE/run-host.sh" "$@" || exit 1
-printf '%s\n%s\n' "$LABEL-$(date +%s)" "FRESH=${FRESH:-0} bash node-run.sh $LABEL $ZIP $WATCH $*" > "$DIST/job.txt"
+printf '%s\n%s\n' "$LABEL-$(date +%s)" "FRESH=${FRESH:-0} JOINPROP=${JOINPROP:-syxmp.autojoinmenu} bash node-run.sh $LABEL $ZIP $WATCH $*" > "$DIST/job.txt"
 "$HERE/wait-run.sh" "$LABEL" $((WATCH + 420))
