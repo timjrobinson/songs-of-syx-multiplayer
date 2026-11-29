@@ -1,11 +1,12 @@
-Syx Multiplayer — co-op multiplayer for Songs of Syx (V71)
-============================================================
+Syx Multiplayer (Stonefletcher) — co-op multiplayer for Songs of Syx (V71)
+==========================================================================
+A continuation of Tim Robinson's Syx Multiplayer (MIT) by Stonefletcher.
 
 Every player needs: the same game version (V71.44), this exact mod version,
 and the mod ENABLED in the launcher's Mods tab.
 
 Full guide, troubleshooting and issue reporting:
-  https://github.com/timjrobinson/songs-of-syx-multiplayer
+  https://github.com/stonefletcher/stonefletcher-songs-of-syx-multiplayer
 
 INSTALL (every PC)
   1. Unzip so that you get this folder layout inside the game's mods folder:
@@ -82,7 +83,7 @@ WHAT TO EXPECT
 LOGS / REPORTING
   <data>/logs/syxmp.log on every machine. On a desync a report
   syxmp-desync-<time>.txt is written next to it. Open an issue at
-  https://github.com/timjrobinson/songs-of-syx-multiplayer/issues using the
+  https://github.com/stonefletcher/stonefletcher-songs-of-syx-multiplayer/issues using the
   "Desync report" or "Crash / bug report" template and attach the host's and
   the joiner's files along with what you were doing. Lines "UNSYNCED (local
   only)" name an action that still needs syncing.

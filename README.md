@@ -1,18 +1,63 @@
-# Syx Multiplayer
+# Syx Multiplayer (Stonefletcher)
 
 Co-op multiplayer for [Songs of Syx](https://songsofsyx.com/): several
 players run one shared settlement together. Everyone can do everything:
 build, manage, fight, trade. Game speed and pause are shared.
 
-The mod is a port of the [RimWorld Multiplayer](https://github.com/rwmt/Multiplayer)
-architecture: deterministic lockstep, where every PC runs the full simulation
-and only player commands cross the network.
+This is **Stonefletcher's continuation** of
+[Tim Robinson's Syx Multiplayer](https://github.com/timjrobinson/songs-of-syx-multiplayer)
+(MIT). The architecture is his: a port of
+[RimWorld Multiplayer](https://github.com/rwmt/Multiplayer), deterministic
+lockstep, where every PC runs the full simulation and only player commands
+cross the network. This fork focuses on making it stable enough for long
+two-player campaigns.
 
-**Status: 0.3.x, playable but young.** Hosting, joining with world transfer,
-shared speed, cursors and chat work on real machines. Nearly every action the
-UI offers is synced (see `docs/sync-coverage.md`). Expect occasional desyncs;
-the mod detects them and the drifted player rejoins automatically. Reports
-are very welcome: see [Reporting problems](#reporting-problems).
+**Status: 0.4, ready for a long two-player campaign test.** Hosting, joining
+with world transfer, shared speed, cursors and chat work on real machines.
+Nearly every action the UI offers is synced (see `docs/sync-coverage.md`).
+Every desync found in two-PC testing so far is fixed; the mod still detects
+any new one and the drifted player rejoins automatically. Reports are very
+welcome: see [Reporting problems](#reporting-problems).
+
+## What this fork adds
+
+Over upstream 0.3.6:
+
+- **First-run join desync fixed.** A player joining from the main menu on a
+  machine that had never run the game (no sprite cache) desynced within the
+  first second, every time. The load builds the game twice in that case, which
+  skipped the mod's warm-up reload.
+- **Two-PC title desync fixed** (upstream's unmerged PR #9): titles are read
+  from each player's profile and scale every worker's output; the host's titles
+  now apply on every PC.
+- **Battle-order leak fixed.** Leftover scratch data from an earlier game in the
+  same process was saved into a division's orders, so battle state differed
+  between players after every join.
+- **Full-state checks.** Every 5 minutes all PCs hash their whole game state per
+  subsystem at the same tick and compare with the host. A client that drifted
+  resyncs on its own; sections that only differ per player (camera, profile
+  counters, which messages you have seen) are reported, never acted on.
+- **Multiplayer autosave.** Vanilla autosave is off in a session; the host now
+  writes a rotating `MP-AutoSave` every 10 minutes (3 kept), so a crash costs
+  minutes, not the campaign. Any of them can be hosted again.
+- **Room-planning lock.** The game has one room planner: opening a blueprint
+  wiped the room another player was laying out. Now the second player is told
+  who is planning and waits until they build or cancel (or 2 idle minutes).
+- **Windows development and testing.** Build, headless tests and the two-instance
+  harness run under Git Bash on Windows; a two-PC harness drives a second
+  machine over the LAN (see [Developing](#developing)).
+
+## Test results
+
+Two Windows PCs on a LAN (host: desktop, joiner: Ryzen 7 laptop), Elote example
+city, scripted actions on both sides at speed 5. "State checks" are the full
+per-subsystem comparisons against the host.
+
+SOAK_TABLE
+
+Not yet covered by testing: human play (far more UI paths than the scripts),
+battles and raids on two PCs, sessions of several hours. That is what the
+campaign test in [docs/CAMPAIGN-TEST.md](docs/CAMPAIGN-TEST.md) is for.
 
 - Steam: when the game is started through Steam, hosting opens a
   friends-only lobby, friends see "Join Game" and a "friends hosting" list in
@@ -30,7 +75,7 @@ are very welcome: see [Reporting problems](#reporting-problems).
 ### 1. Install the mod — every player
 
 1. Download `SyxMultiplayer-<version>.zip` from the
-   [latest release](https://github.com/timjrobinson/songs-of-syx-multiplayer/releases/latest).
+   [latest release](https://github.com/stonefletcher/stonefletcher-songs-of-syx-multiplayer/releases/latest).
 2. Find your game data folder (`<data>` below). It is where the game keeps
    saves and settings, **not** the install folder:
 
@@ -168,7 +213,7 @@ synced methods, playing the role Harmony plays for RimWorld.
 See [CONTRIBUTING.md](CONTRIBUTING.md) for setup, the PR workflow and how
 releases are cut (locally, with `make release`), and `CLAUDE.md` for the technical map (game internals,
 port design decisions, determinism rules). Deep-dive docs live in `docs/`:
-`HANDOFF4.md` is the latest session summary, `sync-coverage.md` lists every
+`HANDOFF6.md` is the latest session summary, `sync-coverage.md` lists every
 synced action, `sos-internals.md` and `rimworld-mp-architecture.md` are the
 surveys the port is built on.
 
@@ -183,10 +228,33 @@ make test                                                        # build, headle
 `make build` builds and installs, `make release` publishes the next version
 (see CONTRIBUTING.md), `make help` lists the rest.
 
+### Windows
+
+Everything runs in Git Bash. `make` is not needed: call the scripts directly
+(`syx-multiplayer/setup-tools.sh --jdk` fetches ASM and a Windows Temurin 21). Stop running games before a build:
+Windows locks the installed jar (`syx-multiplayer/e2e/kill-games.sh`).
+
+### Testing
+
+- `syx-multiplayer/test.sh`: headless suite (no game window).
+- `syx-multiplayer/e2e/run-pair.sh [JVM flags]` then `e2e/wait-local.sh <s>`:
+  host and joiner on one PC, each with its own isolated data home.
+- `syx-multiplayer/e2e/run-two-pc.sh <label> <seconds> [JVM flags]`: host here,
+  joiner on a second PC that runs `e2e/node-agent.sh` (a job poller). The host
+  serves the build and receives the joiner's logs through a small LAN relay
+  (`tools/xfer/Xfer.java`, started by the script). `FRESH=1` gives the joiner a
+  brand-new data home (a first-ever install).
+- Useful dev flags: `-Dsyxmp.autoact=1` (host actions), `-Dsyxmp.autobuild=1`
+  (joiner builds a room), `-Dsyxmp.autoraid=S` (raiders every S seconds),
+  `-Dsyxmp.statecheck.minutes=N`, `-Dsyxmp.autosave.minutes=N`,
+  `-Dsyxmp.hashdump=SECTION` (raw bytes of a state section for diffing),
+  `-Dsyxmp.rndtrace=1 -Dsyxmp.noresync=1` (per-draw RNG trace on desync).
+
 Reference targets: Songs of Syx **V71.44** (Java 16 bytecode on the bundled
 Temurin 21 JRE); RimWorld Multiplayer **0.11.5**, wire protocol 54.
 
 ## License
 
-[MIT](LICENSE). The bundled [ASM](https://asm.ow2.io/) library is BSD-3-Clause.
+[MIT](LICENSE), copyright Tim Robinson (original mod) and Stonefletcher
+(fork changes). The bundled [ASM](https://asm.ow2.io/) library is BSD-3-Clause.
 Songs of Syx itself is not included: you need your own copy of the game.
