@@ -66,6 +66,10 @@ campaign test in [docs/CAMPAIGN-TEST.md](CAMPAIGN-TEST.md) is for.
   lobby state and this PC's addresses.
 - **0.4.3**: dragging a line of overlapping items threw inside the deferred
   placement commands (host error, client crash in the first human test).
+- **0.4.4**: the shared room planner could be replaced or emptied under another player's open
+  room tool, which then crashed while drawing (second human test); planner ownership now starts
+  when a blueprint is staged, and a dangling tool is closed. Other players' cursors no longer
+  show over the Esc menu.
 
 ## How the testing works
 

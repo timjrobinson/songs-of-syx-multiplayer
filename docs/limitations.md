@@ -39,8 +39,7 @@ the test runs behind it: [status-engineering.md](status-engineering.md).
   `MP-AutoSave` every 10 minutes (3 kept); normal saving through the menu works.
 - **The host's save is the authoritative one.**
 
-## Known issues
+## Display
 
-- Fullscreen is not available while hosting or joining on some setups (under
-  investigation).
-- Other players' cursors can show while you are in the game's menu (fix pending).
+- Windowed, borderless and fullscreen all come from the game's launcher (**Screen**:
+  Borderless / Fullscreen / Windowed); the mod does not change them.
