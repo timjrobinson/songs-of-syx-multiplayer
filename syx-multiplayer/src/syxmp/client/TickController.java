@@ -87,6 +87,7 @@ public final class TickController {
         syxmp.sync.SyncActions.frame();
         syxmp.desync.SyncCoordinator.frame();
         DevAuto.gameTick();
+        syxmp.dev.UiRobot.gameTick();
         syxmp.desync.StateCheck.frame();
         MpAutosave.frame();
 

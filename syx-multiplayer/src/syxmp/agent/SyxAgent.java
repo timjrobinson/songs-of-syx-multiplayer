@@ -35,6 +35,7 @@ public final class SyxAgent {
         });
         // The menu hook needs a handler before the game reaches the menu;
         // DevAuto is safe to load here (no game classes in its class init).
+        SyncTemplates.registerAt(PatchTable.HOOK_MOUSE_UPDATE, (self, a) -> syxmp.dev.UiRobot.skipMouseUpdate());
         SyncTemplates.registerAt(PatchTable.HOOK_MENU_UPDATE, (self, a) -> {
             syxmp.client.MenuDriver.menuTick(self);
             return false;

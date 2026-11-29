@@ -31,6 +31,8 @@ import syxmp.util.MpLog;
 public final class SyxMpMenu implements SC {
 
     private static CharSequence ¤¤multiplayer = "multiplayer";
+    /** Dev: the main-menu entry, for the UI robot. */
+    public static volatile CLICKABLE devEntry;
 
     private final Menu menu;
     private final MpMenuScreen screen;
@@ -54,6 +56,7 @@ public final class SyxMpMenu implements SC {
                 items[i] = old.get(i);
 
             CLICKABLE butt = GUI.getNavButt(¤¤multiplayer);
+            devEntry = butt;
             butt.clickActionSet(new ACTION() {
                 @Override
                 public void exe() {

@@ -28,6 +28,24 @@ import syxmp.util.MpLog;
  */
 public final class AutoSync {
 
+    /** The first view/menu/util.gui frames of the current stack: which widget issued an unsynced call. */
+    static String uiCaller() {
+        StringBuilder sb = new StringBuilder();
+        int shown = 0;
+        for (StackTraceElement e : new Throwable().getStackTrace()) {
+            String c = e.getClassName();
+            if (c.startsWith("syxmp.") || c.startsWith("java.") || c.startsWith("jdk."))
+                continue;
+            if (!(c.startsWith("view.") || c.startsWith("settlement.room") || c.startsWith("menu.")
+                    || c.startsWith("util.gui") || c.startsWith("game.") || c.startsWith("world.")))
+                continue;
+            sb.append(shown > 0 ? " < " : "").append(c).append('.').append(e.getMethodName()).append(':').append(e.getLineNumber());
+            if (++shown == 4)
+                break;
+        }
+        return sb.toString();
+    }
+
     private static final Map<String, Method> methods = new HashMap<>();
     private static final Map<String, Long> unsyncableLogged = new HashMap<>();
 
@@ -188,7 +206,7 @@ public final class AutoSync {
         if (last != null && now - last < 10_000)
             return;
         unsyncableLogged.put(key, now);
-        MpLog.err("UNSYNCED (local only): " + key + " — no address for " + why);
+        MpLog.err("UNSYNCED (local only): " + key + " — no address for " + why + " — from " + uiCaller());
     }
 
     private static boolean writeArg(ByteWriter w, Class<?> type, Object value) {

@@ -19,6 +19,7 @@ public final class MenuDriver {
 
     public static void menuTick(Object menuSelf) {
         DevAuto.menuTick();
+        syxmp.dev.UiRobot.menuTick(menuSelf);
         MainThread.drain();
         SteamMp.pump();
         if (menuSelf != lastMenu && !failed) {
