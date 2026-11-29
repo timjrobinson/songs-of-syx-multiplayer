@@ -225,6 +225,11 @@ public final class AutoSync {
             // slider in the diplomacy screen then sent a command per frame. Test by identity as well.
             if (underDealScratch(self))
                 return false;
+            // WRegFinder.lastTreaty / lastSelector are per-PC "last used" references: a path through
+            // them reaches whatever draft deal a UI screen (UIDiplomacy, UIFactions) last evaluated
+            // and resolves to something else, or nothing, on the other PCs. Such drafts are local.
+            if (target.contains(".regFinder.last"))
+                return false;
         }
         ByteWriter w = new ByteWriter(128);
         w.writeString(key);
