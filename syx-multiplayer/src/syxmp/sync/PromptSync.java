@@ -65,9 +65,24 @@ public final class PromptSync {
         }
         ACTION a = yes ? pendingYes : pendingNo;
         pendingYes = pendingNo = null;
+        MpLog.info("prompt " + id + " answered " + (yes ? "yes" : "no"));
         if (a != null)
             a.exe();
         VIEW.inters().yesNo.deactivate(); // (the other players' copy of the prompt)
+    }
+
+    /** Dev: is a simulation-opened prompt waiting for an answer? */
+    public static boolean pending() {
+        return pendingYes != null || pendingNo != null;
+    }
+
+    /** Dev (DevAuto -Dsyxmp.autoprompt): click yes/no as the button would (UI context: becomes a command). */
+    public static void answerForTest(boolean yes) {
+        ACTION a = yes ? pendingYes : pendingNo;
+        if (a != null)
+            a.exe();
+        else
+            MpLog.info("prompt has no " + (yes ? "yes" : "no") + " action");
     }
 
     /** Every (re)load: prompts are not part of the saved game. */

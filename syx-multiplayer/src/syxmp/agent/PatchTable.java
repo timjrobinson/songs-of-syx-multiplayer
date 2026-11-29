@@ -523,7 +523,9 @@ public final class PatchTable {
                     {"settlement/entity/ESpeed$Imp", "setRaw", "(DD)V"}})
                 t.hooks.add(new EntryHook(m[0], m[1], m[2], HOOK_SIM_WATCH));
         }
-        if (syxmp.dev.UiRobot.ACTIVE)
+        // (the flags read directly: loading UiRobot here, in premain, would load game classes)
+        if (System.getProperty("syxmp.uijoin") != null || System.getProperty("syxmp.monkey") != null
+                || System.getProperty("syxmp.showcase") != null || System.getProperty("syxmp.purity") != null)
             t.hooks.add(new EntryHook("snake2d/Mouse", "update", "()Z", HOOK_MOUSE_UPDATE));
         t.redirects.add(new CallRedirect(mop + "*", null, "init/resources/RBIT$RBITImp", "or",
                 "(Linit/resources/RBIT;)Linit/resources/RBIT$RBITImp;", "syxmp/sync/UiRedirects", "rbitOr"));

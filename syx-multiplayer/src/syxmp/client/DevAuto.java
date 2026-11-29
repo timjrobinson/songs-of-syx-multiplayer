@@ -55,7 +55,7 @@ public final class DevAuto {
     private static final String AUTOSTOCK = System.getProperty("syxmp.autostock");
     private static final String AUTORAID = System.getProperty("syxmp.autoraid");
     private static long nextRaidAt;
-    private static int raidsSent;
+    private static int raidsSent, promptFrames;
     private static int stockFrames, stockStep;
     /** -Dsyxmp.autocamera=x,y: centre this client's camera on that tile once in lockstep (host or joiner);
      *  the builder script also centres the joiner on its lodge. Real players look at different places. */
@@ -243,18 +243,33 @@ public final class DevAuto {
         // -Dsyxmp.autoraid=S[,ACTION]: the host fires a game debug action (default "RAIDER appear cap",
         // raiders at the capital) on every client every S seconds of two-player lockstep, up to 3 times.
         if (AUTORAID != null && Multiplayer.active() && Multiplayer.session.isHost && TickController.inLockstep()
-                && TickController.speed > 0 && Multiplayer.session.players.size() >= 2 && raidsSent < 3) {
+                && Multiplayer.session.players.size() >= 2) {
+            // -Dsyxmp.autoraid=SECONDS[,ACTION;ACTION...]: one debug action every SECONDS (wall time),
+            // the list once (default: "RAIDER appear cap" three times). Runs paused too (an invasion
+            // can pause the game for its prompt).
             long now = System.currentTimeMillis();
             String[] p = AUTORAID.split(",", 2);
-            if (nextRaidAt == 0)
-                nextRaidAt = now + (long) (Double.parseDouble(p[0]) * 1000);
-            else if (now >= nextRaidAt) {
-                nextRaidAt = now + (long) (Double.parseDouble(p[0]) * 1000);
-                raidsSent++;
-                String action = p.length > 1 ? p[1] : "RAIDER appear cap";
-                MpLog.info("[auto] raid: debug action '" + action + "' (" + raidsSent + "/3)");
-                syxmp.dev.DebugAction.send(action);
+            String[] actions = p.length > 1 ? p[1].split(";") : new String[] {"RAIDER appear cap", "RAIDER appear cap", "RAIDER appear cap"};
+            if (raidsSent < actions.length) {
+                if (nextRaidAt == 0)
+                    nextRaidAt = now + (long) (Double.parseDouble(p[0]) * 1000);
+                else if (now >= nextRaidAt) {
+                    nextRaidAt = now + (long) (Double.parseDouble(p[0]) * 1000);
+                    String action = actions[raidsSent++];
+                    MpLog.info("[auto] raid: debug action '" + action + "' (" + raidsSent + "/" + actions.length + ")");
+                    syxmp.dev.DebugAction.send(action);
+                }
             }
+            // -Dsyxmp.autoprompt=yes|no: the host answers a prompt the simulation opened, from UI context
+            // (the way the button would), a few seconds after it appears.
+            String ap = System.getProperty("syxmp.autoprompt");
+            if (ap != null && syxmp.sync.PromptSync.pending()) {
+                if (++promptFrames == 180) {
+                    MpLog.info("[auto] answering prompt: " + ap);
+                    syxmp.sync.PromptSync.answerForTest(ap.equals("yes"));
+                }
+            } else
+                promptFrames = 0;
         }
 
         if (AUTOHOST == null && AUTOJOIN == null && System.getProperty("syxmp.autojoinmenu") == null)
