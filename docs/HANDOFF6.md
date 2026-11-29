@@ -1,4 +1,4 @@
-# Handoff 6 — Stonefletcher fork, first two-PC campaign milestone (2026-11-28)
+# Handoff 6 — first two-PC campaign milestone (2026-11-28)
 
 Start with `HANDOFF5.md` for the state before this session. This session took
 upstream 0.3.6 plus its unmerged PR #9 to a build two players can use for a long
