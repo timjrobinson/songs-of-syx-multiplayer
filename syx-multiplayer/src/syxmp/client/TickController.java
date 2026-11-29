@@ -118,6 +118,7 @@ public final class TickController {
         lastFrameNanos = now;
         avgFrameMs = avgFrameMs * 0.9f + frameMs * 0.1f;
         reportFrameTime();
+        checkHostAlive();
 
         if (desynced)
             return;
@@ -337,6 +338,23 @@ public final class TickController {
     }
 
     private static long lastKeepAliveMs;
+
+    /** No packet from the host for this long while playing: the connection is dead, rejoin. */
+    private static final long HOST_SILENT_MS = Long.getLong("syxmp.hosttimeout", 30_000);
+
+    /** Client watchdog: the host streams time control many times a second, so silence means the
+     *  connection died without either side being told (Steam); rejoin instead of playing alone. */
+    private static void checkHostAlive() {
+        MultiplayerSession s = Multiplayer.session;
+        if (s == null || s.isHost || s.connection == null || Multiplayer.reloading)
+            return;
+        long silent = System.currentTimeMillis() - s.connection.lastReceivedMs;
+        if (silent > HOST_SILENT_MS) {
+            MpLog.err("nothing from the host for " + silent / 1000 + " s: rejoining");
+            s.connection.lastReceivedMs = System.currentTimeMillis();
+            ClientConnect.resync("host silent for " + silent / 1000 + " s");
+        }
+    }
 
     private static void reportFrameTime() {
         long nowMs = System.currentTimeMillis();

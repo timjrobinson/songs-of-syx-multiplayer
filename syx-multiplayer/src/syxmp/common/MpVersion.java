@@ -14,7 +14,7 @@ public final class MpVersion {
      */
     public static final String VERSION = load();
     /** Bump on ANY wire format change. */
-    public static final int PROTOCOL = 14;
+    public static final int PROTOCOL = 15;
 
     private MpVersion() {
     }

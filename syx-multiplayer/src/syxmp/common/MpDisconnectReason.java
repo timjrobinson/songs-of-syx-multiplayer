@@ -15,7 +15,9 @@ public enum MpDisconnectReason {
     SAVE_MISMATCH,
     NET_FAILED,
     CONNECTION_TIMED_OUT,
-    DESYNC_KICK;
+    DESYNC_KICK,
+    /** The host no longer knows this connection (it was closed on the host's side): rejoin. */
+    RECONNECT;
 
     private static final MpDisconnectReason[] VALUES = values();
 

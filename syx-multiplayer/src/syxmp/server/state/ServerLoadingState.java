@@ -78,7 +78,10 @@ public final class ServerLoadingState extends MpConnectionState {
                 player.lastReportedTimer = data.readInt();
                 player.lastReportAtTimer = server.gameTimer();
             }
-            case CLIENT_SYNC_INFO, CLIENT_CURSOR -> data.readRemaining();
+            // Sent by the client's previous game just before it began loading this one: drop them,
+            // do not cut the connection (a stray command here dropped a resyncing player).
+            case CLIENT_SYNC_INFO, CLIENT_CURSOR, CLIENT_COMMAND, CLIENT_CHAT, CLIENT_DESYNCED,
+                    CLIENT_FREEZE, CLIENT_PAUSE -> data.readRemaining();
             default -> {
                 return false;
             }
