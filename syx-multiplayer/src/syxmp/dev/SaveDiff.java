@@ -135,6 +135,83 @@ public final class SaveDiff {
         return res;
     }
 
+    /** -Dsyxmp.entdump=1: at every hash point also write one line per entity (index, type, tile, and
+     *  separate hashes of its whole save, its AI and its individual stats) to
+     *  <logs>/syxmp-ents-<updateI>.txt; diff two clients' files to name the entity that diverged. */
+    private static final boolean ENTDUMP = "1".equals(System.getProperty("syxmp.entdump"));
+
+    private static void entDump() {
+        if (!ENTDUMP)
+            return;
+        try {
+            Path dir = syxmp.agent.AgentInstaller.dataDir().resolve("logs");
+            Files.createDirectories(dir);
+            Path f = dir.resolve("syxmp-ents-" + GAME.updateI() + ".txt");
+            FilePutter fp = new FilePutter(Files.createTempFile("syxmp-ent", ".bin"), 1 << 20);
+            ByteBuffer buf = ReflectUtil.get(BUFFER, fp);
+            Method entSave = ReflectUtil.method(settlement.entity.ENTITY.class, "save", FilePutter.class);
+            StringBuilder sb = new StringBuilder();
+            settlement.entity.ENTITY[] all = SETT.ENTITIES().getAllEnts();
+            for (int i = 0; i < all.length; i++) {
+                settlement.entity.ENTITY e = all[i];
+                if (e == null)
+                    continue;
+                sb.append(i).append(' ').append(e.getClass().getSimpleName()).append(" id=").append(e.id())
+                  .append(" t=").append(e.physics.tileC().x()).append(',').append(e.physics.tileC().y());
+                sb.append(" all=").append(Long.toHexString(part(fp, buf, () -> ReflectUtil.call(entSave, e, fp))));
+                if (e instanceof settlement.entity.humanoid.Humanoid h) {
+                    Object ai = h.ai();
+                    Object ind = h.indu();
+                    sb.append(" ai=").append(Long.toHexString(part(fp, buf,
+                            () -> ReflectUtil.call(ReflectUtil.method(ai.getClass(), "save", FilePutter.class), ai, fp))));
+                    sb.append(" ind=").append(Long.toHexString(part(fp, buf,
+                            () -> ReflectUtil.call(ReflectUtil.method(ind.getClass(), "save", FilePutter.class), ind, fp))));
+                }
+                sb.append((char) 10);
+            }
+            Files.writeString(f, sb);
+        } catch (Exception e) {
+            MpLog.err("entity dump failed", e);
+        }
+    }
+
+    /** -Dsyxmp.tileprobe=x,y;x,y: log the room and furniture sprite data at those tiles at every hash point. */
+    private static final String TILEPROBE = System.getProperty("syxmp.tileprobe");
+
+    private static void tileProbe() {
+        if (TILEPROBE == null)
+            return;
+        StringBuilder sb = new StringBuilder("[probe] TWIDTH=" + SETT.TWIDTH + " u" + GAME.updateI());
+        for (String xy : TILEPROBE.split(";")) {
+            String[] p = xy.split(",");
+            int x = Integer.parseInt(p[0].trim()), y = Integer.parseInt(p[1].trim());
+            settlement.room.main.Room r = SETT.ROOMS().map.get(x, y);
+            sb.append(" | ").append(x).append(',').append(y).append(' ')
+              .append(r == null ? "-" : r.blueprint().key + "#" + r.index())
+              .append(" sd=").append(SETT.ROOMS().fData.spriteData.get(x, y))
+              .append(" sd2=").append(SETT.ROOMS().fData.spriteData2.get(x, y))
+              .append(" item=").append(SETT.ROOMS().fData.item.get(x, y) == null ? "-" : SETT.ROOMS().fData.item.get(x, y).group.index());
+        }
+        MpLog.info(sb.toString());
+    }
+
+    private static long part(FilePutter fp, ByteBuffer buf, Runnable save) {
+        int start = fp.getPosition();
+        try {
+            save.run();
+        } catch (RuntimeException e) {
+            return -1;
+        }
+        int end = fp.getPosition();
+        long h = 0xcbf29ce484222325L;
+        for (int p = start; p < end; p++) {
+            h ^= buf.get(p) & 0xFF;
+            h *= 0x100000001b3L;
+        }
+        buf.position(start); // reuse the buffer
+        return h ^ (end - start);
+    }
+
     /** -Dsyxmp.hashdump=KEY[,KEY]: also write those sections' raw bytes to <logs>/syxmp-dump-<KEY>-<updateI>.bin. */
     private static final String DUMP = System.getProperty("syxmp.hashdump");
 
@@ -172,6 +249,8 @@ public final class SaveDiff {
             sb.append("[SyxMP:hash] ").append(e.key()).append(' ').append(e.length()).append(' ')
               .append(Long.toHexString(e.hash())).append('\n');
         sb.append("[SyxMP:hash] end (").append(System.currentTimeMillis() - start).append("ms)");
+        entDump();
+        tileProbe();
         // The host's table rides along with its next sync opinion; every client compares its own.
         syxmp.desync.SyncCoordinator.recordStateHashes(entries);
         if (VERBOSE) {

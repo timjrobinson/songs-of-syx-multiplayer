@@ -11,7 +11,6 @@ import snake2d.Input;
 import snake2d.MButt;
 import snake2d.Mouse;
 import snake2d.util.gui.renderable.RENDEROBJ;
-import snake2d.util.rnd.RND;
 import syxmp.client.Multiplayer;
 import syxmp.client.TickController;
 import syxmp.util.MpLog;
@@ -258,7 +257,4 @@ public final class UiRobot {
         return true;
     }
 
-    static {
-        RND.class.getName(); // (no shared RND use here: the monkey has its own Random)
-    }
 }
